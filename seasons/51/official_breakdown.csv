@@ -286,9 +286,8 @@ episode,castaway,item,points
 10,An,Cried on Camera,5
 10,An,Survived the Week,3
 10,Carter,Torch Snuffed Due to Blindside,10
-10,Carter,Voted Out With an Idol,10
 10,Cristian,Chosen for Reward,5
-10,Cristian,Won Individual Immunity,10
+10,Cristian,Won Individual Immunity,15
 10,Cristian,Cried on Camera,5
 10,Cristian,Survived the Week,3
 10,Devin,Survived the Week,3
@@ -301,3 +300,27 @@ episode,castaway,item,points
 10,Mike,Survived the Week,3
 10,Sharonda,Chosen for Reward,5
 10,Sharonda,Survived the Week,3
+11,An,Cried on Camera,5
+11,An,Survived the Week,3
+11,Cristian,Got an Idol,10
+11,Cristian,Torch Snuffed Due to Blindside,10
+11,Cristian,Voted Out With an Idol,10
+11,Cristian,Cried on Camera,5
+11,Cristian,Hugged Jeff,5
+11,Devin,Caught Seafood,10
+11,Devin,Chosen for Reward,5
+11,Devin,Survived the Week,3
+11,Eric,Played Shot in the Dark,10
+11,Eric,Survived the Week,3
+11,Jelly,Chosen for Reward,5
+11,Jelly,Got a Game Advantage,5
+11,Jelly,Used an Advantage at Tribal,5
+11,Jelly,Survived the Week,3
+11,Mike,Survived the Week,3
+11,Sharonda,Chosen to Go on a Journey,10
+11,Sharonda,Used an Advantage at Tribal,5
+11,Sharonda,Cried on Camera,5
+11,Sharonda,Survived the Week,3
+11,Sharonda,Got a Game Advantage,5
+11,Sharonda,Won Individual Immunity,15
+11,Sharonda,Won Individual Reward,10
