@@ -16,20 +16,31 @@
 <script src="common.js"></script>
 <script>
 {
-const BANK = [
-{quote:"Here's looking at you, kid.",who:"Rick",options:["Casablanca","Gone with the Wind","The Maltese Falcon","Citizen Kane"],answer:0,year:"1942",fact:"Humphrey Bogart reportedly ad-libbed versions of the line during filming."},
-{quote:"May the Force be with you.",who:"",options:["Alien","Star Trek: The Motion Picture","Star Wars","Close Encounters of the Third Kind"],answer:2,year:"1977",fact:"Fans now celebrate May the 4th as Star Wars Day."},
-{quote:"There's no place like home.",who:"Dorothy",options:["Mary Poppins","The Wizard of Oz","The Sound of Music","Annie"],answer:1,year:"1939",fact:"The ruby slippers were silver in the original book."},
-{quote:"I'll be back.",who:"The Terminator",options:["Predator","RoboCop","Total Recall","The Terminator"],answer:3,year:"1984",fact:"Arnold Schwarzenegger wanted to say \"I will be back\" instead."},
-{quote:"You're gonna need a bigger boat.",who:"Chief Brody",options:["Jaws","The Abyss","Moby Dick","Deep Blue Sea"],answer:0,year:"1975",fact:"The mechanical shark was nicknamed Bruce after Spielberg's lawyer."},
-{quote:"Houston, we have a problem.",who:"Jim Lovell",options:["The Right Stuff","Armageddon","Apollo 13","Gravity"],answer:2,year:"1995",fact:"The real astronauts actually said \"Houston, we've had a problem.\""},
-{quote:"To infinity and beyond!",who:"Buzz Lightyear",options:["Toy Story","Monsters, Inc.","A Bug's Life","The Incredibles"],answer:0,year:"1995",fact:"It was the first fully computer-animated feature film."},
-{quote:"Show me the money!",who:"Rod Tidwell",options:["Moneyball","Jerry Maguire","Any Given Sunday","The Blind Side"],answer:1,year:"1996",fact:"Cuba Gooding Jr. won an Oscar for the role."},
-{quote:"I feel the need... the need for speed!",who:"Maverick and Goose",options:["Days of Thunder","Top Gun","Iron Eagle","Firefox"],answer:1,year:"1986",fact:"A sequel arrived 36 years later."},
-{quote:"Just keep swimming.",who:"Dory",options:["The Little Mermaid","Shark Tale","Finding Nemo","Moana"],answer:2,year:"2003",fact:"Ellen DeGeneres voiced Dory."},
-{quote:"Why so serious?",who:"The Joker",options:["Batman Begins","Joker","The Dark Knight","Suicide Squad"],answer:2,year:"2008",fact:"Heath Ledger won a posthumous Oscar for the role."},
-{quote:"Nobody puts Baby in a corner.",who:"Johnny Castle",options:["Grease","Footloose","Flashdance","Dirty Dancing"],answer:3,year:"1987",fact:"Patrick Swayze co-wrote and sang \"She's Like the Wind\" for the soundtrack."}
+// Built-in quotes. None says the movie's name; options = movies, actors = who says it (answer first in "actors" is shuffled below).
+const BANK_RAW = [
+["Here's looking at you, kid.", ["Casablanca","Gone with the Wind","The Maltese Falcon","Citizen Kane"], 0, "Rick Blaine", ["Humphrey Bogart","Cary Grant","Clark Gable","James Stewart"], 1942, "Bogart reportedly came up with versions of the line while filming."],
+["Help me, Obi-Wan Kenobi. You're my only hope.", ["Alien","Star Wars","Close Encounters of the Third Kind","Flash Gordon"], 1, "Princess Leia", ["Carrie Fisher","Sigourney Weaver","Karen Allen","Margot Kidder"], 1977, "Fans now celebrate May the 4th as Star Wars Day."],
+["There's no place like home.", ["Mary Poppins","The Wizard of Oz","The Sound of Music","Annie"], 1, "Dorothy Gale", ["Judy Garland","Shirley Temple","Vivien Leigh","Deanna Durbin"], 1939, "The ruby slippers were silver in the original book."],
+["I'll be back.", ["Predator","RoboCop","Total Recall","The Terminator"], 3, "The Terminator", ["Arnold Schwarzenegger","Sylvester Stallone","Jean-Claude Van Damme","Dolph Lundgren"], 1984, "Schwarzenegger wanted to say \"I will be back\" instead."],
+["You're gonna need a bigger boat.", ["Jaws","The Abyss","Orca","Deep Blue Sea"], 0, "Chief Martin Brody", ["Roy Scheider","Robert Shaw","Richard Dreyfuss","Gene Hackman"], 1975, "The mechanical shark was nicknamed Bruce after Spielberg's lawyer."],
+["Houston, we have a problem.", ["The Right Stuff","Armageddon","Apollo 13","Gravity"], 2, "Jim Lovell", ["Tom Hanks","Kevin Bacon","Bill Paxton","Ed Harris"], 1995, "The real astronauts said \"Houston, we've had a problem.\""],
+["To infinity and beyond!", ["Toy Story","Monsters, Inc.","A Bug's Life","The Incredibles"], 0, "Buzz Lightyear (voice)", ["Tim Allen","Tom Hanks","Billy Crystal","Robin Williams"], 1995, "It was the first fully computer-animated feature film."],
+["You had me at hello.", ["Sleepless in Seattle","Jerry Maguire","Notting Hill","Pretty Woman"], 1, "Dorothy Boyd", ["Renée Zellweger","Meg Ryan","Julia Roberts","Sandra Bullock"], 1996, "Cuba Gooding Jr. won an Oscar for this movie."],
+["Talk to me, Goose.", ["Days of Thunder","Top Gun","Iron Eagle","Firefox"], 1, "Maverick", ["Tom Cruise","Val Kilmer","Anthony Edwards","Kelly McGillis"], 1986, "A sequel arrived 36 years later."],
+["Just keep swimming.", ["The Little Mermaid","Shark Tale","Finding Nemo","Moana"], 2, "Dory (voice)", ["Ellen DeGeneres","Whoopi Goldberg","Albert Brooks","Rosie O'Donnell"], 2003, "It won the Oscar for Best Animated Feature."],
+["Why so serious?", ["Batman Begins","Joker","The Dark Knight","Suicide Squad"], 2, "The Joker", ["Heath Ledger","Joaquin Phoenix","Jared Leto","Jack Nicholson"], 2008, "Heath Ledger won a posthumous Oscar for the role."],
+["Nobody puts Baby in a corner.", ["Grease","Footloose","Flashdance","Dirty Dancing"], 3, "Johnny Castle", ["Patrick Swayze","Kevin Bacon","John Travolta","Rob Lowe"], 1987, "Patrick Swayze co-wrote and sang \"She's Like the Wind\" for the soundtrack."],
+["My mama always said life was like a box of chocolates.", ["Big","Rain Man","Forrest Gump","Philadelphia"], 2, "Forrest", ["Tom Hanks","Gary Sinise","Kevin Costner","Robin Williams"], 1994, "It won the Oscar for Best Picture."],
+["You can't handle the truth!", ["The Firm","A Few Good Men","Crimson Tide","Rain Man"], 1, "Col. Nathan Jessup", ["Jack Nicholson","Tom Cruise","Kevin Bacon","Gene Hackman"], 1992, "Aaron Sorkin adapted it from his own stage play."],
+["I'm the king of the world!", ["The Perfect Storm","Pearl Harbor","Titanic","The Beach"], 2, "Jack Dawson", ["Leonardo DiCaprio","Matt Damon","Brad Pitt","Billy Zane"], 1997, "It tied the record of 11 Oscars."],
+["There's no crying in baseball!", ["Field of Dreams","Bull Durham","A League of Their Own","The Sandlot"], 2, "Jimmy Dugan", ["Tom Hanks","Kevin Costner","Bill Murray","Danny DeVito"], 1992, "Madonna was in the cast."],
 ];
+function bankQuestions(n) {
+  return [...BANK_RAW].sort(() => Math.random() - 0.5).slice(0, n).map(([quote, options, answer, who, actorsIn, year, fact]) => {
+    const actors = [...actorsIn].sort(() => Math.random() - 0.5);
+    return { quote, options, answer, who, actors, actorAnswer: actors.indexOf(actorsIn[0]), year: String(year), fact, ...makeYears(year) };
+  });
+}
 const main = $("#main"), status = $("#status");
 let pin = store.get("trivia-host-pin"), gameId = store.get("trivia-host-game");
 let game = null, players = [], cur = "", busy = false, msg = "", seenRound = 0, localStart = 0, autoRevealed = 0, stop = null;
@@ -37,13 +48,14 @@ let game = null, players = [], cur = "", busy = false, msg = "", seenRound = 0, 
 const marquee = (inner) => `<div class="marquee">${inner}</div>`;
 const remaining = () => Math.max(0, TRIVIA.dur - (Date.now() - localStart) / 1000);
 const joinLink = () => new URL("./?g=" + (game?.code || ""), location.href).href;
-const answeredCount = () => players.filter((p) => p.answered_round === game.round).length;
+const answeredCount = () => players.filter((p) => p.answered_round === game.round && p.answered_step === game.step).length;
+const nextLabel = (st) => ["", "Who said it?", "What year?"][st] || "";
 
 function viewKey() {
   if (!pin) return "pin";
   if (!gameId) return "nogame-" + busy;
   if (!game) return "loading";
-  return `${game.phase}-${game.round}-${game.ready}-${busy}`;
+  return `${game.phase}-${game.round}-${game.step}-${game.ready}-${busy}`;
 }
 
 function build() {
@@ -64,18 +76,23 @@ function build() {
         <div class="row"><button class="btn" id="gen" ${busy ? "disabled" : ""}>${busy ? "Claude is writing questions…" : game.ready ? "Regenerate with Claude" : "Write 5 questions with Claude"}</button>
         <button class="btn ghost" id="bank" ${busy ? "disabled" : ""}>Use built-in quotes</button></div>
         <p class="note">${esc(msg || (game.ready ? `${total} questions ready (${game.src || "saved"}). Players can't see the answers.` : "No questions yet."))}</p></div>
-        <div class="card"><h2>2. Start the show</h2><p class="note">Each question runs ${TRIVIA.dur} seconds. Faster correct answers score more (500–1000). Share your screen in Teams with “Include sound” so everyone hears the line.</p>
+        <div class="card"><h2>2. Start the show</h2><p class="note">Each movie has three parts (the movie, who said it, the year), ${TRIVIA.dur} seconds each. Faster correct answers score more (500–1000 a part). Share your screen in Teams with “Include sound” so everyone hears the line.</p>
         <div class="row"><button class="btn" id="start" ${game.ready && !busy ? "" : "disabled"}>Start round 1</button><button class="btn ghost" id="newGame">New game, new code</button></div></div>`;
     case "question":
-      return marquee(`<div class="kick">Round ${game.round} of ${total} · join code ${esc(game.code)}</div><div class="quote">“${esc(q.quote)}”</div>${q.who ? `<div class="who">— ${esc(q.who)}</div>` : ""}<div class="bar"><i id="bar"></i></div>`) +
+      return marquee(`<div class="kick">Movie ${game.round} of ${total} · Part ${game.step} of 3 · join code ${esc(game.code)}</div><div class="quote">“${esc(q.quote)}”</div>${q.movie ? `<div class="who">from ${esc(q.movie)}</div>` : ""}<h2 style="margin-top:16px;color:var(--gold)">${PARTS[game.step - 1]}</h2><div class="bar"><i id="bar"></i></div>`) +
         optsHTML(q, { dis: true }) +
-        `<div class="row"><span class="timer" id="timer"></span><span class="pill" id="count"></span><button class="btn ghost" id="say">Play the line again</button><button class="btn" id="reveal" ${busy ? "disabled" : ""}>Reveal answer</button></div>`;
-    case "reveal":
-      return marquee(`<div class="kick">Round ${game.round} answer</div><div class="quote">${esc(q.options[game.correct])}${game.year ? ` <span style="color:var(--dim)">(${esc(game.year)})</span>` : ""}</div>${game.fact ? `<div class="fact">${esc(game.fact)}</div>` : ""}`) +
+        `<div class="row"><span class="timer" id="timer"></span><span class="pill" id="count"></span>${game.step === 1 ? `<button class="btn ghost" id="say">Play the line again</button>` : ""}<button class="btn" id="reveal" ${busy ? "disabled" : ""}>Reveal answer</button></div>`;
+    case "reveal": {
+      const right = q.options[game.correct];
+      const big = game.step === 2 && q.who ? `${esc(right)} <span style="color:var(--dim)">as ${esc(q.who)}</span>` : esc(right);
+      return marquee(`<div class="kick">Movie ${game.round} · ${PART_SHORT[game.step - 1]}</div><div class="quote">${big}</div>${game.step === 3 && game.fact ? `<div class="fact">${esc(game.fact)}</div>` : ""}`) +
         optsHTML(q, { dis: true, cls: (i) => (i === game.correct ? "win" : "dim") }) +
-        `<div class="row"><span class="pill">${players.filter((p) => p.last_gain > 0).length} of ${players.length} got it</span><button class="btn" id="toBoard" ${busy ? "disabled" : ""}>Show leaderboard</button></div>`;
+        `<div class="row"><span class="pill">${players.filter((p) => p.last_gain > 0).length} of ${players.length} got it</span>${game.step < 3
+          ? `<button class="btn" id="nextPart" ${busy ? "disabled" : ""}>Next: ${nextLabel(game.step)}</button>`
+          : `<button class="btn" id="toBoard" ${busy ? "disabled" : ""}>Show leaderboard</button>`}</div>`;
+    }
     case "board":
-      return `<div class="card"><h2>Leaderboard after round ${game.round} of ${total}</h2><div id="board"></div>
+      return `<div class="card"><h2>Leaderboard after movie ${game.round} of ${total}</h2><div id="board"></div>
         <div class="row"><button class="btn" id="next" ${busy ? "disabled" : ""}>${game.round >= total ? "Final results" : "Next question"}</button></div></div>`;
     case "final":
       return marquee(`<div class="kick">That's a wrap</div><h1 class="big">And the winner is… ${esc(ranked(players)[0]?.name || "nobody")}</h1>`) +
@@ -90,11 +107,12 @@ function bind() {
   $("#pinForm")?.addEventListener("submit", checkPin);
   on("newGame", newGame);
   on("gen", () => generate(false)); on("bank", () => generate(true)); on("again", () => generate(false));
-  on("start", () => act("trivia_start_question", { p_round: 1 }));
+  on("start", () => act("trivia_start_question", { p_round: 1, p_step: 1 }));
+  on("nextPart", () => act("trivia_start_question", { p_round: game.round, p_step: game.step + 1 }));
   on("say", () => speak(game.q.quote));
   on("reveal", reveal);
   on("toBoard", () => act("trivia_set_phase", { p_phase: "board" }));
-  on("next", () => game.round >= game.total_rounds ? act("trivia_set_phase", { p_phase: "final" }) : act("trivia_start_question", { p_round: game.round + 1 }));
+  on("next", () => game.round >= game.total_rounds ? act("trivia_set_phase", { p_phase: "final" }) : act("trivia_start_question", { p_round: game.round + 1, p_step: 1 }));
   on("copy", async (e) => { try { await navigator.clipboard.writeText(joinLink()); e.target.textContent = "Copied!"; } catch { e.target.textContent = "Select the link above to copy"; } });
 }
 
@@ -116,7 +134,8 @@ function tick() {
   if (t) t.textContent = Math.ceil(r) + "s";
   if (b) b.style.width = (r / TRIVIA.dur) * 100 + "%";
   const all = players.length > 0 && answeredCount() >= players.length;
-  if (autoRevealed !== game.round && (r <= 0 || all)) { autoRevealed = game.round; setTimeout(reveal, all ? 800 : 1500); }
+  const key = game.round + "-" + game.step;
+  if (autoRevealed !== key && (r <= 0 || all)) { autoRevealed = key; setTimeout(reveal, all ? 800 : 1500); }
 }
 setInterval(tick, 250);
 
@@ -175,7 +194,7 @@ async function generate(useBank) {
     } catch { msg = "Claude couldn't be reached, so built-in quotes were used."; }
   }
   if (!done) {
-    const qs = [...BANK].sort(() => Math.random() - 0.5).slice(0, 5);
+    const qs = bankQuestions(5);
     try { const r = await rpc("trivia_set_questions", { p_pin: pin, p_game: gameId, p_questions: qs, p_src: "built-in", p_theme: theme || null }); if (r.error) msg = "Couldn't save questions: " + r.error; }
     catch { msg = "Couldn't save questions. Check your connection."; }
   }
@@ -185,12 +204,13 @@ async function generate(useBank) {
 }
 
 function onGame(g) {
-  if (g.phase === "question" && g.round !== seenRound) {
-    const fresh = game && (game.phase !== "question" || game.round !== g.round);
-    seenRound = g.round;
+  const key = g.round + "-" + g.step;
+  if (g.phase === "question" && key !== seenRound) {
+    const fresh = game && (game.phase !== "question" || game.round !== g.round || game.step !== g.step);
+    seenRound = key;
     let late = Date.now() - Date.parse(g.started_at);
     localStart = fresh || !(late > 0 && late < TRIVIA.dur * 1000) ? Date.now() : Date.now() - late;
-    if (fresh) speak(g.q.quote);
+    if (fresh && g.step === 1) speak(g.q.quote);
   }
   if (g.phase !== "question") { seenRound = 0; autoRevealed = 0; }
   game = g; render();

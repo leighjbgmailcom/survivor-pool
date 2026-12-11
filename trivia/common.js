@@ -10,6 +10,16 @@ const sb = window.supabase.createClient(TRIVIA.url, TRIVIA.key);
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const LETTERS = "ABCD";
+const PARTS = ["Which movie is it from?", "Who said it?", "What year did it come out?"];
+const PART_SHORT = ["The movie", "Who said it", "The year"];
+
+// Four years to choose from: the right one plus three nearby, shuffled.
+function makeYears(year) {
+  const y = Number(year);
+  const pool = [-7, -5, -4, -3, -2, 2, 3, 4, 5, 7].map((d) => y + d).filter((v) => v <= new Date().getFullYear() && v > 1900);
+  const picks = pool.sort(() => Math.random() - 0.5).slice(0, 3).concat(y).sort(() => Math.random() - 0.5);
+  return { years: picks.map(String), yearAnswer: picks.indexOf(y) };
+}
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
@@ -32,7 +42,7 @@ function ranked(players) {
 function boardHTML(players, limit, meId) {
   const r = ranked(players).slice(0, limit);
   if (!r.length) return `<p class="note">No players yet.</p>`;
-  return `<ol class="board">${r.map((p) => `<li class="${p.id === meId ? "me" : ""}"><span class="n">${esc(p.name)}</span><span class="g">${p.last_gain ? "+" + p.last_gain : ""}</span><span class="s">${p.score}</span></li>`).join("")}</ol>`;
+  return `<ol class="board">${r.map((p) => `<li class="${p.id === meId ? "me" : ""}"><span class="n">${esc(p.name)}</span><span class="g">${p.round_gain ? "+" + p.round_gain : ""}</span><span class="s">${p.score}</span></li>`).join("")}</ol>`;
 }
 function podiumHTML(players) {
   const t = ranked(players).slice(0, 3);
@@ -47,7 +57,7 @@ function watchGame(gameId, onGame, onPlayers) {
     if (data && !stopped) onGame(data);
   };
   const loadPlayers = async () => {
-    const { data } = await sb.from("trivia_players").select("id,name,score,last_gain,answered_round").eq("game_id", gameId);
+    const { data } = await sb.from("trivia_players").select("id,name,score,last_gain,round_gain,answered_round,answered_step").eq("game_id", gameId);
     if (data && !stopped) onPlayers(data);
   };
   const ch = sb.channel("trivia-" + gameId)

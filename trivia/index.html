@@ -20,7 +20,8 @@ const main = $("#main"), status = $("#status");
 const params = new URLSearchParams(location.search);
 let code = (params.get("g") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
 let me = null, game = null, players = [], cur = "", seenRound = 0, localStart = 0, stop = null;
-let answers = {}; // round -> choice, kept for this device
+let answers = {}; // "round-step" -> choice, kept for this device
+const akey = () => game.round + "-" + game.step;
 
 const meRow = () => players.find((p) => p.id === me?.player_id);
 const remaining = () => Math.max(0, TRIVIA.dur - (Date.now() - localStart) / 1000);
@@ -31,8 +32,8 @@ function viewKey() {
   if (!game) return "loading";
   if (!me) return "join";
   const ph = game.phase;
-  if (ph === "question") return `q-${game.round}-${answers[game.round] != null ? 1 : 0}`;
-  return `${ph}-${game.round}`;
+  if (ph === "question") return `q-${akey()}-${answers[akey()] != null ? 1 : 0}`;
+  return `${ph}-${akey()}`;
 }
 
 function build() {
@@ -48,15 +49,16 @@ function build() {
     case "lobby":
       return marquee(`<div class="kick">You're in, ${esc(me.name)}</div><h1 class="big">Lights down soon</h1><p class="fact">Watch the host's screen in Teams. Answer here.</p><div class="chips" id="chips"></div>`);
     case "question": {
-      const a = answers[game.round];
-      return marquee(`<div class="kick">Round ${game.round} of ${total}</div><div class="quote">“${esc(q.quote)}”</div><div class="bar"><i id="bar"></i></div>`) +
+      const a = answers[akey()];
+      return marquee(`<div class="kick">Movie ${game.round} of ${total} · Part ${game.step} of 3</div><div class="quote">“${esc(q.quote)}”</div>${q.movie ? `<div class="who">from ${esc(q.movie)}</div>` : ""}<h2 style="margin-top:14px;color:var(--gold)">${PARTS[game.step - 1]}</h2><div class="bar"><i id="bar"></i></div>`) +
         optsHTML(q, { dis: a != null, cls: (i) => (a != null ? (i === a ? "mine" : "dim") : "") }) +
         `<div class="row"><span class="timer" id="timer"></span>${a != null ? `<span class="pill">Locked in. Fingers crossed.</span>` : ""}</div><p class="err" id="err" style="text-align:center"></p>`;
     }
     case "reveal": {
-      const a = answers[game.round], r = meRow(), ok = r && r.last_gain > 0;
-      return marquee(`<div class="kick">Round ${game.round}</div><h1 class="big">${ok ? "Correct!" : a != null ? "Not this time" : "Too slow!"}</h1>
-        <p class="fact">It was <b>${esc(q.options[game.correct])}</b>${ok ? ` — you earned ${r.last_gain} points` : ""}.</p>`) +
+      const a = answers[akey()], r = meRow(), ok = r && r.last_gain > 0;
+      const right = q.options[game.correct] + (game.step === 2 && q.who ? ` as ${q.who}` : "");
+      return marquee(`<div class="kick">Movie ${game.round} · ${PART_SHORT[game.step - 1]}</div><h1 class="big">${ok ? "Correct!" : a != null ? "Not this time" : "Too slow!"}</h1>
+        <p class="fact">It was <b>${esc(right)}</b>${ok ? ` — you earned ${r.last_gain} points` : ""}.</p>${game.step === 3 && game.fact ? `<p class="fact">${esc(game.fact)}</p>` : ""}`) +
         optsHTML(q, { dis: true, cls: (i) => (i === game.correct ? "win" : a === i ? "mine dim" : "dim") });
     }
     case "board": {
@@ -117,16 +119,16 @@ async function join(e) {
 }
 
 async function answer(i) {
-  if (!game || game.phase !== "question" || answers[game.round] != null || remaining() <= 0) return;
-  const round = game.round;
-  answers[round] = i; store.set("trivia-ans-" + code, answers); render();
+  if (!game || game.phase !== "question" || answers[akey()] != null || remaining() <= 0) return;
+  const round = game.round, step = game.step, k = akey();
+  answers[k] = i; store.set("trivia-ans-" + code, answers); render();
   const msg = (t) => { const e = $("#err"); if (e) e.textContent = t; };
   try {
-    const r = await rpc("trivia_answer", { p_player: me.player_id, p_token: me.token, p_round: round, p_choice: i });
+    const r = await rpc("trivia_answer", { p_player: me.player_id, p_token: me.token, p_round: round, p_step: step, p_choice: i });
     if (r.error === "too_late" || r.error === "closed") msg("Time was up before your answer arrived.");
     else if (r.error) throw new Error(r.error);
   } catch (ex) {
-    delete answers[round]; store.set("trivia-ans-" + code, answers); cur = ""; render();
+    delete answers[k]; store.set("trivia-ans-" + code, answers); cur = ""; render();
     msg("Answer didn't send. Tap again.");
   }
 }
@@ -140,8 +142,9 @@ async function start() {
   else status.textContent = "Game " + code;
   stop && stop();
   stop = watchGame(data.id, (g) => {
-    if (g.phase === "question" && g.round !== seenRound) {
-      seenRound = g.round;
+    const sk = g.round + "-" + g.step;
+    if (g.phase === "question" && sk !== seenRound) {
+      seenRound = sk;
       let late = 0;
       if (!game) { late = Date.now() - Date.parse(g.started_at); if (!(late > 0 && late < TRIVIA.dur * 1000)) late = 0; }
       localStart = Date.now() - late;
