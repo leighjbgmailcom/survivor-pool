@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Answer sheet · Name That Movie</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Limelight&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="trivia.css?v=11">
+<style>
+  main{max-width:760px}
+  .sheet-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 4px}
+  .sheet-top h1{font-family:Limelight,serif;color:var(--gold);font-size:28px;margin:0}
+  .warnbox{background:#ffc93c22;border-left:4px solid var(--gold);padding:10px 14px;border-radius:10px;color:var(--ink);font-size:15px;margin:10px 0}
+  .qa{background:#0004;border-radius:16px;padding:16px 18px;margin-top:14px;text-align:left;box-shadow:inset 0 0 0 2px transparent}
+  .qa.now{box-shadow:inset 0 0 0 3px var(--gold)}
+  .qa.done{opacity:.6}
+  .qa h2{font-size:17px;margin:0 0 8px;color:var(--gold);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .qa h2 .tag{font-size:12px;background:var(--gold);color:#2a0408;border-radius:999px;padding:2px 10px}
+  .qa .clue{font-size:20px;font-weight:600;margin-bottom:10px}
+  .qa .clue.emoji{font-size:34px;letter-spacing:4px}
+  .qa .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .qa .cols h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:0 0 4px}
+  .qa .cols ol{list-style:none;margin:0;padding:0;font-size:15px}
+  .qa .cols li{padding:2px 0;color:var(--dim)}
+  .qa .cols li.right{color:#7dffa5;font-weight:800}
+  .qa .cols li.right::before{content:"✓ "}
+  .qa .fact{font-size:14px;margin-top:10px}
+  .qa .row{justify-content:flex-start;margin-top:12px}
+  .qa .btn{min-height:40px;padding:6px 16px;font-size:14px}
+  @media (max-width:560px){.qa .cols{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main id="main"><div class="card"><p class="note">Loading the answer sheet…</p></div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="common.js?v=11"></script>
+<script>
+{
+// Host-only answer sheet: every question with its right answers, for a second screen that isn't shared.
+// Uses the host PIN saved by the host page in this browser; nothing here is visible to players.
+const main = $("#main");
+let pin = store.get("trivia-host-pin"), gameId = store.get("trivia-host-game");
+let game = null, players = [], questions = null, stop = null, busyAt = -1, sure = -1, msg = "", lastFetch = 0, lastRound = -1;
+
+let seq = 0;
+async function loadQuestions() {
+  lastFetch = Date.now(); const mine = ++seq;
+  try {
+    const r = await rpc("trivia_host_questions", { p_pin: pin, p_game: gameId });
+    if (mine !== seq) return; // a newer load already answered: never show older questions over newer ones
+    if (r?.error === "bad_pin") { pin = null; msg = "The host PIN in this browser stopped working. Sign in again on the host page."; }
+    else questions = r?.questions || [];
+  } catch { msg = "Couldn't reach the game server."; }
+  render();
+}
+
+function onGame(g) {
+  const roundChanged = g.round !== lastRound || (game && (game.phase === "lobby") !== (g.phase === "lobby"));
+  lastRound = g.round; game = g;
+  if (roundChanged || (g.phase === "lobby" && busyAt < 0 && Date.now() - lastFetch > 5000)) loadQuestions(); else render();
+}
+
+function status() {
+  if (!game) return "";
+  const total = game.total_rounds || questions?.length || 0;
+  const done = players.filter((p) => p.answered_round === game.round && p.answered_step >= 3).length;
+  return { lobby: game.ready ? `Lobby · ${players.length} joined · check these before you start` : "Lobby · no questions yet",
+    question: `Movie ${game.round} of ${total} on screen · ${done} of ${players.length} done`,
+    reveal: `Movie ${game.round} answers on screen`, board: `Leaderboard after movie ${game.round}`, final: "Game over" }[game.phase] || game.phase;
+}
+
+function card(q, i) {
+  const n = i + 1, k = q.kind || "quote";
+  const now = game && game.phase !== "lobby" && game.phase !== "final" && game.round === n;
+  const done = game && game.phase !== "lobby" && (game.round > n || game.phase === "final");
+  const list = (items, right) => `<ol>${items.map((o, j) => `<li class="${j === right ? "right" : ""}">${esc(o)}</li>`).join("")}</ol>`;
+  const canReplace = game?.phase === "lobby" && game.round === 0;
+  const clue = k === "quote" ? `“${esc(q.quote)}”` : esc(q.quote);
+  return `<section class="qa ${now ? "now" : ""} ${done ? "done" : ""}">
+    <h2>Movie ${n}${k !== "quote" ? ` <span class="tag">${KIND_LABEL[k]}</span>` : ""}${now ? ` <span class="tag">On screen now</span>` : ""}</h2>
+    <div class="clue ${k === "emoji" ? "emoji" : ""}">${clue}</div>
+    <div class="cols"><div><h3>Movie</h3>${list(q.options, q.answer)}</div>
+      <div><h3>${k === "quote" ? "Said by" : "Star"}${q.who ? ` (${esc(q.who)})` : ""}</h3>${list(q.actors, q.actorAnswer)}</div>
+      <div><h3>Year</h3>${list(q.years || [q.year], q.years ? q.yearAnswer : 0)}</div></div>
+    ${q.fact ? `<div class="fact">${esc(q.fact)}</div>` : ""}
+    ${canReplace ? `<div class="row">${busyAt === i ? `<span class="pill">Claude is writing a new one…</span>`
+      : `<button class="btn ${sure === i ? "" : "ghost"}" data-replace="${i}" ${busyAt >= 0 ? "disabled" : ""}>${sure === i ? "Tap again to replace it" : "Replace this one"}</button>`}</div>` : ""}
+  </section>`;
+}
+
+function render() {
+  if (!pin) { main.innerHTML = `<div class="card"><h2>Answer sheet</h2><p class="fact">${esc(msg || "Sign in on the host page in this browser first, then open the answer sheet again.")}</p></div>`; return; }
+  if (!gameId) { main.innerHTML = `<div class="card"><h2>Answer sheet</h2><p class="fact">Start a game on the host page. This sheet follows it.</p></div>`; return; }
+  const qs = questions || [];
+  main.innerHTML = `<div class="sheet-top"><h1>Answer sheet${game ? ` · ${esc(game.code)}` : ""}</h1><span class="pill">${esc(status())}</span></div>
+    <div class="warnbox">For your eyes only. Keep this window on the screen you're <b>not</b> sharing in Teams.${game?.theme ? ` Theme: ${esc(game.theme)}.` : ""}</div>
+    ${msg ? `<p class="err">${esc(msg)}</p>` : ""}
+    ${questions === null ? `<p class="note">Loading questions…</p>` : qs.length ? qs.map(card).join("") : `<p class="note">No questions yet. Write them on the host page; they show up here.</p>`}
+    ${game?.phase === "lobby" && qs.length ? `<p class="note">Replacing asks Claude for a different movie and removes the old one from the saved questions for this theme, so it won't come back.</p>` : ""}`;
+}
+
+main.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-replace]"); if (!b) return;
+  const i = Number(b.dataset.replace);
+  if (sure !== i) { sure = i; render(); setTimeout(() => { if (sure === i) { sure = -1; render(); } }, 4000); return; }
+  sure = -1; busyAt = i; msg = ""; render();
+  try {
+    const res = await fetch(TRIVIA.url + "/functions/v1/trivia-questions", {
+      method: "POST", headers: { "Content-Type": "application/json", apikey: TRIVIA.key, Authorization: "Bearer " + TRIVIA.key },
+      body: JSON.stringify({ pin, game: gameId, theme: game?.theme || "", mode: store.get("trivia-mode") || "quote", replace: i }),
+    });
+    const r = await res.json().catch(() => ({}));
+    if (!r.ok) msg = r.error === "game_started" ? "The game has started, so questions can't be changed now."
+      : `Couldn't replace movie ${i + 1}${r.detail ? ` (${r.detail})` : ""}. Try again.`;
+  } catch { msg = "Couldn't reach Claude. Try again."; }
+  busyAt = -1; await loadQuestions(); setTimeout(loadQuestions, 1500);
+});
+
+function follow() {
+  stop && stop(); questions = null; game = null; players = []; lastRound = -1; msg = "";
+  if (!pin || !gameId) return render();
+  render();
+  stop = watchGame(gameId, onGame, (p) => { players = p; render(); });
+}
+// Follow the host page: a new game or a new sign-in there shows up here too.
+addEventListener("storage", (e) => {
+  if (e.key === "trivia-host-game" || e.key === "trivia-host-pin") { pin = store.get("trivia-host-pin"); gameId = store.get("trivia-host-game"); follow(); }
+});
+follow();
+}
+</script>
+</body>
+</html>

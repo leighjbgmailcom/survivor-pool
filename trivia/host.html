@@ -7,13 +7,13 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="trivia.css?v=10">
+<link rel="stylesheet" href="trivia.css?v=11">
 </head>
 <body>
 <header class="top"><div class="brand mq">Now Showing: Name That Movie</div><div class="pill" id="status">Host</div></header>
 <main id="main"><div class="marquee"><div class="quote">Rolling the film…</div></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="common.js?v=10"></script>
+<script src="common.js?v=11"></script>
 <script>
 {
 // Built-in quotes. None says the movie's name; options = movies, actors = who says it (answer first in "actors" is shuffled below).
@@ -79,13 +79,16 @@ function build() {
         <p class="note">★ = natural-sounding voices. Microsoft Edge on Windows has the best ones (Clara, Aria, Jenny…).</p></div>
         <div class="row"><button class="btn" id="gen" ${busy ? "disabled" : ""}>${busy ? "Claude is writing questions (up to a minute)…" : game.ready ? "Regenerate with Claude" : "Write 5 questions with Claude"}</button>
         <button class="btn ghost" id="bank" ${busy ? "disabled" : ""}>Use built-in quotes</button></div>
+        <div class="row"><button class="btn ghost" id="sheet" type="button">Open answer sheet ↗</button></div>
+        <p class="note">The answer sheet shows every question with the right answers, for your other screen. Check them there and replace any you don't like before you start.</p>
         <p class="note">${esc(msg || (game.ready ? `${total} questions ready (${game.src === "saved questions" ? "from the saved library" : game.src === "saved + Claude" ? "some saved, some new from Claude" : game.src || "saved"}). Players can't see the answers.` : "No questions yet."))}</p></div>
         <div class="card"><h2>2. Start the show</h2><p class="note">Each movie: players answer the movie, who said it and the year back to back, all within ${TRIVIA.dur} seconds. ${BONUS_NOTE} Share your screen in Teams with “Include sound” so everyone hears the line.</p>
+        <label class="check"><input type="checkbox" id="showChoices" ${store.get("trivia-show-choices") ? "checked" : ""}> Show the answer choices on this screen too (players always see them on their phones)</label>
         <div class="row"><button class="btn" id="start" ${game.ready && !busy ? "" : "disabled"}>Start round 1</button><button class="btn ghost" id="newGame">New game, new code</button></div></div>`;
     case "question":
       return marquee(`<div class="kick">Movie ${game.round} of ${total} · join code ${esc(game.code)}</div>${clueHTML(q)}<div class="bar"><i id="bar"></i></div>`) +
-        `<div class="parts">${q.parts.map((list, n) => `<div class="part"><h3>${n + 1}. ${partLabel(n, q.kind)}</h3><ol>${list.map((o, i) => `<li><b>${LETTERS[i]}</b> ${esc(o)}</li>`).join("")}</ol></div>`).join("")}</div>` +
-        `<div class="row"><span class="timer" id="timer"></span><span class="pill" id="count"></span>${q.kind === "emoji" ? "" : `<button class="btn ghost" id="say">Read it again</button>`}<button class="btn" id="reveal" ${busy ? "disabled" : ""}>Reveal answers</button><button class="btn ghost" id="endGame">End game</button></div>`;
+        (store.get("trivia-show-choices") ? `<div class="parts">${q.parts.map((list, n) => `<div class="part"><h3>${n + 1}. ${partLabel(n, q.kind)}</h3><ol>${list.map((o, i) => `<li><b>${LETTERS[i]}</b> ${esc(o)}</li>`).join("")}</ol></div>`).join("")}</div>` : `<p class="fact" style="text-align:center">Answer on your phone: the movie, ${q.kind && q.kind !== "quote" ? "the star" : "who said it"} and the year.</p>`) +
+        `<div class="row"><span class="timer" id="timer"></span><span class="pill" id="count"></span>${q.kind === "emoji" ? "" : `<button class="btn ghost" id="say">Read it again</button>`}<button class="btn" id="reveal" ${busy ? "disabled" : ""}>Reveal answers</button><button class="btn ghost" id="sheet" type="button">Answer sheet ↗</button><button class="btn ghost" id="endGame">End game</button></div>`;
     case "reveal": {
       const [a1, a2, a3] = q.answers;
       return marquee(`<div class="kick">Movie ${game.round} answers</div>${clueHTML(q)}
@@ -113,6 +116,8 @@ function bind() {
   $("#mode")?.addEventListener("change", (e) => store.set("trivia-mode", e.target.value));
   $("#voice")?.addEventListener("change", (e) => { store.set("trivia-voice", e.target.value); speak("Here's looking at you, kid."); });
   on("tryVoice", () => speak("Here's looking at you, kid.")); on("bank", () => generate(true)); on("again", () => generate(false));
+  on("sheet", () => window.open("answers.html", "trivia-answers", "popup=yes,width=780,height=960"));
+  $("#showChoices")?.addEventListener("change", (e) => { store.set("trivia-show-choices", e.target.checked); });
   on("start", () => act("trivia_start_question", { p_round: 1, p_step: 1 }));
   on("say", () => game.q.kind !== "emoji" && speak(game.q.quote));
   on("endGame", (e) => {

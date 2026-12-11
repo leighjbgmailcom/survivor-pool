@@ -52,11 +52,12 @@ function makeYears(year: number) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "method" }, 405);
-  let body: { pin?: string; game?: string; theme?: string; rounds?: number; mode?: string };
+  let body: { pin?: string; game?: string; theme?: string; rounds?: number; mode?: string; replace?: number };
   try { body = await req.json(); } catch { return json({ error: "bad_request" }, 400); }
   const pin = String(body.pin || ""), game = String(body.game || "");
   const theme = String(body.theme || "").slice(0, 120).replace(/[\r\n]+/g, " ");
-  const rounds = Math.min(10, Math.max(1, Number(body.rounds) || 5));
+  const replaceAt = Number.isInteger(body.replace) ? Number(body.replace) : -1; // replace one question, before the game starts
+  const rounds = replaceAt >= 0 ? 1 : Math.min(10, Math.max(1, Number(body.rounds) || 5));
   const MODES = ["quote", "poster", "emoji", "scene", "mix"];
   const mode = MODES.includes(String(body.mode)) ? String(body.mode) : "quote";
   if (!/^[0-9a-f-]{36}$/i.test(game)) return json({ error: "bad_game" }, 400);
@@ -113,6 +114,16 @@ Reply only by calling the save_questions tool, once, with all of them. Don't wri
   });
   const themeKey = `v2:${mode === "quote" ? "" : mode + ":"}` + (theme.toLowerCase().replace(/\s+/g, " ").trim() || "general"); // v2: questions saved after the answer-checking fix
 
+  // Replacing one question: the game must still be in the lobby; avoid every movie already in it.
+  let current: ReturnType<typeof tidy>[] = [];
+  if (replaceAt >= 0) {
+    const g = (await (await db(`trivia_games?select=phase,round,src,theme&id=eq.${game}`)).json())?.[0];
+    if (!g || g.phase !== "lobby" || g.round !== 0) return json({ error: "game_started" }, 409);
+    current = (await (await db(`trivia_keys?select=questions&game_id=eq.${game}`)).json())?.[0]?.questions || [];
+    if (replaceAt >= current.length) return json({ error: "no_question" }, 400);
+  }
+  const inGame = current.map((q) => q.options[q.answer]);
+
   // Movies used in the last few games, so a new game feels new.
   let recent: string[] = [];
   try {
@@ -122,6 +133,7 @@ Reply only by calling the save_questions tool, once, with all of them. Don't wri
       if (t && !recent.includes(t)) recent.push(t);
     }
   } catch (e) { console.error("recent", String(e)); }
+  recent = [...new Set([...inGame, ...recent])];
   const recentSet = new Set(recent.map((t) => t.toLowerCase()));
 
   // 1. Saved questions for this theme first: least used, not in the last few games.
@@ -181,7 +193,7 @@ Reply only by calling the save_questions tool, once, with all of them. Don't wri
       const t = tidy(q), title = t.options[t.answer].toLowerCase();
       if (newOnes.some((o) => o.options[o.answer].toLowerCase() === title) || known.some((k) => k.toLowerCase() === title)) continue;
       newOnes.push(t);
-      if (out.length < rounds && !out.some((o) => o.options[o.answer].toLowerCase() === title)) { out.push(t); fromClaude++; }
+      if (out.length < rounds && !out.some((o) => o.options[o.answer].toLowerCase() === title) && !recentSet.has(title)) { out.push(t); fromClaude++; }
     }
     if (out.length < rounds) lastProblem = `only ${out.length} of ${rounds} questions passed the checks`;
   }
@@ -189,7 +201,7 @@ Reply only by calling the save_questions tool, once, with all of them. Don't wri
   if (out.length < rounds) {
     for (const r of library) {
       if (out.length >= rounds) break;
-      if (picked.includes(r) || out.some((o) => o.options[o.answer].toLowerCase() === r.movie.toLowerCase())) continue;
+      if (picked.includes(r) || out.some((o) => o.options[o.answer].toLowerCase() === r.movie.toLowerCase()) || inGame.some((t) => t.toLowerCase() === r.movie.toLowerCase())) continue;
       picked.push(r); out.splice(picked.length - 1, 0, { ...r.question, ...makeYears(Number(r.question.year)) });
     }
   }
@@ -207,6 +219,15 @@ Reply only by calling the save_questions tool, once, with all of them. Don't wri
     { method: "PATCH", body: JSON.stringify({ times_used: 1, last_used: now }) });
   const src = !picked.length ? "Claude" : fromClaude ? "saved + Claude" : "saved questions";
 
+  if (replaceAt >= 0) {
+    // Take the rejected one out of the saved library too, so it isn't picked again for this theme.
+    const old = current[replaceAt], oldTitle = old.options[old.answer];
+    await db(`trivia_library?theme_key=eq.${encodeURIComponent(themeKey)}&movie=eq.${encodeURIComponent(oldTitle)}`, { method: "DELETE" });
+    const next = [...current]; next[replaceAt] = out[0];
+    const r2 = await rpc("trivia_set_questions", { p_pin: pin, p_game: game, p_questions: next, p_src: "checked by host", p_theme: theme || null });
+    if (!r2 || r2.error) return json({ error: r2?.error || "save_failed" }, 400);
+    return json({ ok: true, replaced: replaceAt, removed: oldTitle });
+  }
   const saved = await rpc("trivia_set_questions", { p_pin: pin, p_game: game, p_questions: [...out].sort(() => Math.random() - 0.5), p_src: src, p_theme: theme || null });
   if (!saved || saved.error) return json({ error: saved?.error || "save_failed" }, 400);
   return json({ ok: true, count: out.length, saved: picked.length, fromClaude });
