@@ -4,13 +4,14 @@
 const TRIVIA = {
   url: "https://itfmjwykuvvamjiqxfgz.supabase.co",
   key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml0Zm1qd3lrdXZ2YW1qaXF4Zmd6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQzMjE1OTksImV4cCI6MjEwOTg5NzU5OX0.oMWNvWkNPAgMHj66UD1Nb3tkF3_SPwxfEM21TtpWvfY",
-  dur: 20,
+  dur: 30,
 };
 const sb = window.supabase.createClient(TRIVIA.url, TRIVIA.key);
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const LETTERS = "ABCD";
 const PARTS = ["Which movie is it from?", "Who said it?", "What year did it come out?"];
+const BONUS_NOTE = "Points for each right answer (faster = more), plus a bonus: 250 for two right, 750 for all three.";
 const PART_SHORT = ["The movie", "Who said it", "The year"];
 
 // Four years to choose from: the right one plus three nearby, shuffled.
@@ -32,8 +33,8 @@ async function rpc(fn, args) {
   return data;
 }
 
-function optsHTML(q, { dis = false, cls = () => "" } = {}) {
-  return `<div class="opts">${q.options.map((o, i) =>
+function optsHTML(q, { dis = false, cls = () => "", list } = {}) {
+  return `<div class="opts">${(list || q.options).map((o, i) =>
     `<button class="opt o${i} ${cls(i)}" data-i="${i}" ${dis ? "disabled" : ""}><b>${LETTERS[i]}</b><span>${esc(o)}</span></button>`).join("")}</div>`;
 }
 function ranked(players) {

@@ -7,13 +7,13 @@
 <meta name="description" content="Join the movie quote trivia game: pick a username, then guess which movie each famous line is from.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="trivia.css?v=3">
+<link rel="stylesheet" href="trivia.css?v=5">
 </head>
 <body>
 <header class="top"><div class="brand mq">Now Showing: Name That Movie</div><div class="pill" id="status">Connecting…</div></header>
 <main id="main"><div class="marquee"><div class="quote">Rolling the film…</div></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="common.js?v=3"></script>
+<script src="common.js?v=5"></script>
 <script>
 {
 const main = $("#main"), status = $("#status");
@@ -21,7 +21,8 @@ const params = new URLSearchParams(location.search);
 let code = (params.get("g") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
 let me = null, game = null, players = [], cur = "", seenRound = 0, localStart = 0, stop = null;
 let answers = {}; // "round-step" -> choice, kept for this device
-const akey = () => game.round + "-" + game.step;
+const akey = (st) => game.round + "-" + st;
+const partNow = () => { for (let st = 1; st <= 3; st++) if (answers[akey(st)] == null) return st; return 4; };
 
 const meRow = () => players.find((p) => p.id === me?.player_id);
 const remaining = () => Math.max(0, TRIVIA.dur - (Date.now() - localStart) / 1000);
@@ -32,8 +33,9 @@ function viewKey() {
   if (!game) return "loading";
   if (!me) return "join";
   const ph = game.phase;
-  if (ph === "question") return `q-${akey()}-${answers[akey()] != null ? 1 : 0}`;
-  return `${ph}-${akey()}`;
+  if (ph === "question") return `q-${game.round}-${partNow()}`;
+  if (ph === "reveal") return `reveal-${game.round}-${meRow()?.last_gain ?? "x"}`;
+  return `${ph}-${game.round}`;
 }
 
 function build() {
@@ -49,17 +51,20 @@ function build() {
     case "lobby":
       return marquee(`<div class="kick">You're in, ${esc(me.name)}</div><h1 class="big">Lights down soon</h1><p class="fact">Watch the host's screen in Teams. Answer here.</p><div class="chips" id="chips"></div>`);
     case "question": {
-      const a = answers[akey()];
-      return marquee(`<div class="kick">Movie ${game.round} of ${total} · Part ${game.step} of 3</div><div class="quote">“${esc(q.quote)}”</div>${q.movie ? `<div class="who">from ${esc(q.movie)}</div>` : ""}<h2 style="margin-top:14px;color:var(--gold)">${PARTS[game.step - 1]}</h2><div class="bar"><i id="bar"></i></div>`) +
-        optsHTML(q, { dis: a != null, cls: (i) => (a != null ? (i === a ? "mine" : "dim") : "") }) +
-        `<div class="row"><span class="timer" id="timer"></span>${a != null ? `<span class="pill">Locked in. Fingers crossed.</span>` : ""}</div><p class="err" id="err" style="text-align:center"></p>`;
+      const st = partNow();
+      const head = `<div class="kick">Movie ${game.round} of ${total}</div><div class="quote">“${esc(q.quote)}”</div><div class="bar"><i id="bar"></i></div>`;
+      if (st > 3) return marquee(head + `<h2 style="margin-top:16px">All three locked in!</h2><p class="fact">Fingers crossed. Answers come up when time's up.</p>`) + `<div class="row"><span class="timer" id="timer"></span></div>`;
+      return marquee(head + `<h2 style="margin-top:14px;color:var(--gold)">${st} of 3 · ${PARTS[st - 1]}</h2>`) +
+        optsHTML(q, { list: q.parts[st - 1] }) +
+        `<div class="row"><span class="timer" id="timer"></span></div><p class="err" id="err" style="text-align:center"></p>`;
     }
     case "reveal": {
-      const a = answers[akey()], r = meRow(), ok = r && r.last_gain > 0;
-      const right = q.options[game.correct] + (game.step === 2 && q.who ? ` as ${q.who}` : "");
-      return marquee(`<div class="kick">Movie ${game.round} · ${PART_SHORT[game.step - 1]}</div><h1 class="big">${ok ? "Correct!" : a != null ? "Not this time" : "Too slow!"}</h1>
-        <p class="fact">It was <b>${esc(right)}</b>${ok ? ` — you earned ${r.last_gain} points` : ""}.</p>${game.step === 3 && game.fact ? `<p class="fact">${esc(game.fact)}</p>` : ""}`) +
-        optsHTML(q, { dis: true, cls: (i) => (i === game.correct ? "win" : a === i ? "mine dim" : "dim") });
+      const r = meRow(), right = (q.answers || []).filter((a, n) => answers[akey(n + 1)] === a).length;
+      const line = (n, label, extra = "") => { const mine = answers[akey(n + 1)], ok = mine === q.answers[n];
+        return `<div class="${ok ? "ok" : "no"}"><span>${ok ? "✓" : "✗"} ${label}</span><b>${esc(q.parts[n][q.answers[n]])}${extra}</b>${!ok && mine != null ? `<small>you said ${esc(q.parts[n][mine])}</small>` : ""}</div>`; };
+      return marquee(`<div class="kick">Movie ${game.round}</div><h1 class="big">${right === 3 ? "All three!" : right ? `${right} of 3 right` : "None this time"}</h1>
+        <p class="fact">${r && r.last_gain ? `You earned ${r.last_gain} points${right >= 2 ? " (bonus included)" : ""}.` : "No points this round."}</p>
+        <div class="answers">${line(0, "The movie")}${line(1, "Who said it", q.who ? ` <em>as ${esc(q.who)}</em>` : "")}${line(2, "The year")}</div>${game.fact ? `<p class="fact">${esc(game.fact)}</p>` : ""}`);
     }
     case "board": {
       const rk = ranked(players), pos = rk.findIndex((p) => p.id === me.player_id);
@@ -118,19 +123,24 @@ async function join(e) {
   } catch (ex) { err.textContent = "Couldn't reach the game. Check your connection."; btn.disabled = false; }
 }
 
-async function answer(i) {
-  if (!game || game.phase !== "question" || answers[akey()] != null || remaining() <= 0) return;
-  const round = game.round, step = game.step, k = akey();
+let sending = Promise.resolve();
+function answer(i) {
+  const st = partNow();
+  if (!game || game.phase !== "question" || st > 3 || remaining() <= 0) return;
+  const round = game.round, k = akey(st);
   answers[k] = i; store.set("trivia-ans-" + code, answers); render();
-  const msg = (t) => { const e = $("#err"); if (e) e.textContent = t; };
-  try {
-    const r = await rpc("trivia_answer", { p_player: me.player_id, p_token: me.token, p_round: round, p_step: step, p_choice: i });
-    if (r.error === "too_late" || r.error === "closed") msg("Time was up before your answer arrived.");
-    else if (r.error) throw new Error(r.error);
-  } catch (ex) {
-    delete answers[k]; store.set("trivia-ans-" + code, answers); cur = ""; render();
-    msg("Answer didn't send. Tap again.");
-  }
+  // Send in order, in the background, so the next set of choices shows straight away.
+  sending = sending.then(async () => {
+    const msg = (t) => { const e = $("#err"); if (e) e.textContent = t; };
+    try {
+      const r = await rpc("trivia_answer", { p_player: me.player_id, p_token: me.token, p_round: round, p_step: st, p_choice: i });
+      if (r.error === "too_late" || r.error === "closed") msg("Time was up before that answer arrived.");
+      else if (r.error) throw new Error(r.error);
+    } catch (ex) {
+      delete answers[k]; store.set("trivia-ans-" + code, answers); cur = ""; render();
+      msg("That answer didn't send. Tap again.");
+    }
+  });
 }
 
 async function start() {

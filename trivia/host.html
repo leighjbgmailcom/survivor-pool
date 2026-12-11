@@ -7,13 +7,13 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="trivia.css?v=4">
+<link rel="stylesheet" href="trivia.css?v=5">
 </head>
 <body>
 <header class="top"><div class="brand mq">Now Showing: Name That Movie</div><div class="pill" id="status">Host</div></header>
 <main id="main"><div class="marquee"><div class="quote">Rolling the film…</div></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="common.js?v=4"></script>
+<script src="common.js?v=5"></script>
 <script>
 {
 // Built-in quotes. None says the movie's name; options = movies, actors = who says it (answer first in "actors" is shuffled below).
@@ -49,7 +49,7 @@ let game = null, players = [], cur = "", busy = false, msg = "", seenRound = 0, 
 const marquee = (inner) => `<div class="marquee">${inner}</div>`;
 const remaining = () => Math.max(0, TRIVIA.dur - (Date.now() - localStart) / 1000);
 const joinLink = () => new URL("./?g=" + (game?.code || ""), location.href).href;
-const answeredCount = () => players.filter((p) => p.answered_round === game.round && p.answered_step === game.step).length;
+const answeredCount = () => players.filter((p) => p.answered_round === game.round && p.answered_step >= 3).length;
 const nextLabel = (st) => ["", "Who said it?", "What year?"][st] || "";
 
 function viewKey() {
@@ -77,20 +77,19 @@ function build() {
         <div class="row"><button class="btn" id="gen" ${busy ? "disabled" : ""}>${busy ? "Claude is writing questions (up to a minute)…" : game.ready ? "Regenerate with Claude" : "Write 5 questions with Claude"}</button>
         <button class="btn ghost" id="bank" ${busy ? "disabled" : ""}>Use built-in quotes</button></div>
         <p class="note">${esc(msg || (game.ready ? `${total} questions ready (${game.src || "saved"}). Players can't see the answers.` : "No questions yet."))}</p></div>
-        <div class="card"><h2>2. Start the show</h2><p class="note">Each movie has three parts (the movie, who said it, the year), ${TRIVIA.dur} seconds each. Faster correct answers score more (500–1000 a part). Share your screen in Teams with “Include sound” so everyone hears the line.</p>
+        <div class="card"><h2>2. Start the show</h2><p class="note">Each movie: players answer the movie, who said it and the year back to back, all within ${TRIVIA.dur} seconds. ${BONUS_NOTE} Share your screen in Teams with “Include sound” so everyone hears the line.</p>
         <div class="row"><button class="btn" id="start" ${game.ready && !busy ? "" : "disabled"}>Start round 1</button><button class="btn ghost" id="newGame">New game, new code</button></div></div>`;
     case "question":
-      return marquee(`<div class="kick">Movie ${game.round} of ${total} · Part ${game.step} of 3 · join code ${esc(game.code)}</div><div class="quote">“${esc(q.quote)}”</div>${q.movie ? `<div class="who">from ${esc(q.movie)}</div>` : ""}<h2 style="margin-top:16px;color:var(--gold)">${PARTS[game.step - 1]}</h2><div class="bar"><i id="bar"></i></div>`) +
-        optsHTML(q, { dis: true }) +
-        `<div class="row"><span class="timer" id="timer"></span><span class="pill" id="count"></span>${game.step === 1 ? `<button class="btn ghost" id="say">Play the line again</button>` : ""}<button class="btn" id="reveal" ${busy ? "disabled" : ""}>Reveal answer</button></div>`;
+      return marquee(`<div class="kick">Movie ${game.round} of ${total} · join code ${esc(game.code)}</div><div class="quote">“${esc(q.quote)}”</div><div class="bar"><i id="bar"></i></div>`) +
+        `<div class="parts">${q.parts.map((list, n) => `<div class="part"><h3>${n + 1}. ${PARTS[n]}</h3><ol>${list.map((o, i) => `<li><b>${LETTERS[i]}</b> ${esc(o)}</li>`).join("")}</ol></div>`).join("")}</div>` +
+        `<div class="row"><span class="timer" id="timer"></span><span class="pill" id="count"></span><button class="btn ghost" id="say">Play the line again</button><button class="btn" id="reveal" ${busy ? "disabled" : ""}>Reveal answers</button></div>`;
     case "reveal": {
-      const right = q.options[game.correct];
-      const big = game.step === 2 && q.who ? `${esc(right)} <span style="color:var(--dim)">as ${esc(q.who)}</span>` : esc(right);
-      return marquee(`<div class="kick">Movie ${game.round} · ${PART_SHORT[game.step - 1]}</div><div class="quote">${big}</div>${game.step === 3 && game.fact ? `<div class="fact">${esc(game.fact)}</div>` : ""}`) +
-        optsHTML(q, { dis: true, cls: (i) => (i === game.correct ? "win" : "dim") }) +
-        `<div class="row"><span class="pill">${players.filter((p) => p.last_gain > 0).length} of ${players.length} got it</span>${game.step < 3
-          ? `<button class="btn" id="nextPart" ${busy ? "disabled" : ""}>Next: ${nextLabel(game.step)}</button>`
-          : `<button class="btn" id="toBoard" ${busy ? "disabled" : ""}>Show leaderboard</button>`}</div>`;
+      const [a1, a2, a3] = q.answers;
+      return marquee(`<div class="kick">Movie ${game.round} answers</div><div class="quote">“${esc(q.quote)}”</div>
+        <div class="answers"><div><span>The movie</span><b>${esc(q.parts[0][a1])}</b></div>
+        <div><span>Who said it</span><b>${esc(q.parts[1][a2])}${q.who ? ` <em>as ${esc(q.who)}</em>` : ""}</b></div>
+        <div><span>The year</span><b>${esc(q.parts[2][a3])}</b></div></div>${game.fact ? `<div class="fact">${esc(game.fact)}</div>` : ""}`) +
+        `<div class="row"><span class="pill">${players.filter((p) => p.last_gain > 0).length} of ${players.length} scored</span><button class="btn" id="toBoard" ${busy ? "disabled" : ""}>Show leaderboard</button></div>`;
     }
     case "board":
       return `<div class="card"><h2>Leaderboard after movie ${game.round} of ${total}</h2><div id="board"></div>
@@ -109,7 +108,6 @@ function bind() {
   on("newGame", newGame);
   on("gen", () => generate(false)); on("bank", () => generate(true)); on("again", () => generate(false));
   on("start", () => act("trivia_start_question", { p_round: 1, p_step: 1 }));
-  on("nextPart", () => act("trivia_start_question", { p_round: game.round, p_step: game.step + 1 }));
   on("say", () => speak(game.q.quote));
   on("reveal", reveal);
   on("toBoard", () => act("trivia_set_phase", { p_phase: "board" }));
@@ -127,7 +125,7 @@ function render() {
   const ch = $("#chips");
   if (ch) ch.innerHTML = players.map((p) => `<span class="chip">${esc(p.name)}</span>`).join("") || `<span class="note">No one has joined yet.</span>`;
   const c = $("#count");
-  if (c && game) c.textContent = game.phase === "question" ? `${answeredCount()} of ${players.length} answered` : `${players.length} player${players.length === 1 ? "" : "s"} joined`;
+  if (c && game) c.textContent = game.phase === "question" ? `${answeredCount()} of ${players.length} done` : `${players.length} player${players.length === 1 ? "" : "s"} joined`;
   const b = $("#board");
   if (b) b.innerHTML = boardHTML(players, game?.phase === "final" ? 60 : 15);
   tick();
@@ -215,7 +213,7 @@ function onGame(g) {
     seenRound = key;
     let late = Date.now() - Date.parse(g.started_at);
     localStart = fresh || !(late > 0 && late < TRIVIA.dur * 1000) ? Date.now() : Date.now() - late;
-    if (fresh && g.step === 1) speak(g.q.quote);
+    if (fresh) speak(g.q.quote);
   }
   if (g.phase !== "question") { seenRound = 0; autoRevealed = 0; }
   game = g; render();
