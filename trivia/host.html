@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Name That Movie · Host</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Limelight&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="trivia.css">
+</head>
+<body>
+<header class="top"><div class="brand mq">Now Showing: Name That Movie</div><div class="pill" id="status">Host</div></header>
+<main id="main"><div class="marquee"><div class="quote">Rolling the film…</div></div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="common.js"></script>
+<script>
+{
+const BANK = [
+{quote:"Here's looking at you, kid.",who:"Rick",options:["Casablanca","Gone with the Wind","The Maltese Falcon","Citizen Kane"],answer:0,year:"1942",fact:"Humphrey Bogart reportedly ad-libbed versions of the line during filming."},
+{quote:"May the Force be with you.",who:"",options:["Alien","Star Trek: The Motion Picture","Star Wars","Close Encounters of the Third Kind"],answer:2,year:"1977",fact:"Fans now celebrate May the 4th as Star Wars Day."},
+{quote:"There's no place like home.",who:"Dorothy",options:["Mary Poppins","The Wizard of Oz","The Sound of Music","Annie"],answer:1,year:"1939",fact:"The ruby slippers were silver in the original book."},
+{quote:"I'll be back.",who:"The Terminator",options:["Predator","RoboCop","Total Recall","The Terminator"],answer:3,year:"1984",fact:"Arnold Schwarzenegger wanted to say \"I will be back\" instead."},
+{quote:"You're gonna need a bigger boat.",who:"Chief Brody",options:["Jaws","The Abyss","Moby Dick","Deep Blue Sea"],answer:0,year:"1975",fact:"The mechanical shark was nicknamed Bruce after Spielberg's lawyer."},
+{quote:"Houston, we have a problem.",who:"Jim Lovell",options:["The Right Stuff","Armageddon","Apollo 13","Gravity"],answer:2,year:"1995",fact:"The real astronauts actually said \"Houston, we've had a problem.\""},
+{quote:"To infinity and beyond!",who:"Buzz Lightyear",options:["Toy Story","Monsters, Inc.","A Bug's Life","The Incredibles"],answer:0,year:"1995",fact:"It was the first fully computer-animated feature film."},
+{quote:"Show me the money!",who:"Rod Tidwell",options:["Moneyball","Jerry Maguire","Any Given Sunday","The Blind Side"],answer:1,year:"1996",fact:"Cuba Gooding Jr. won an Oscar for the role."},
+{quote:"I feel the need... the need for speed!",who:"Maverick and Goose",options:["Days of Thunder","Top Gun","Iron Eagle","Firefox"],answer:1,year:"1986",fact:"A sequel arrived 36 years later."},
+{quote:"Just keep swimming.",who:"Dory",options:["The Little Mermaid","Shark Tale","Finding Nemo","Moana"],answer:2,year:"2003",fact:"Ellen DeGeneres voiced Dory."},
+{quote:"Why so serious?",who:"The Joker",options:["Batman Begins","Joker","The Dark Knight","Suicide Squad"],answer:2,year:"2008",fact:"Heath Ledger won a posthumous Oscar for the role."},
+{quote:"Nobody puts Baby in a corner.",who:"Johnny Castle",options:["Grease","Footloose","Flashdance","Dirty Dancing"],answer:3,year:"1987",fact:"Patrick Swayze co-wrote and sang \"She's Like the Wind\" for the soundtrack."}
+];
+const main = $("#main"), status = $("#status");
+let pin = store.get("trivia-host-pin"), gameId = store.get("trivia-host-game");
+let game = null, players = [], cur = "", busy = false, msg = "", seenRound = 0, localStart = 0, autoRevealed = 0, stop = null;
+
+const marquee = (inner) => `<div class="marquee">${inner}</div>`;
+const remaining = () => Math.max(0, TRIVIA.dur - (Date.now() - localStart) / 1000);
+const joinLink = () => new URL("./?g=" + (game?.code || ""), location.href).href;
+const answeredCount = () => players.filter((p) => p.answered_round === game.round).length;
+
+function viewKey() {
+  if (!pin) return "pin";
+  if (!gameId) return "nogame-" + busy;
+  if (!game) return "loading";
+  return `${game.phase}-${game.round}-${game.ready}-${busy}`;
+}
+
+function build() {
+  if (!pin) return marquee(`<h1 class="big">Host sign-in</h1><p class="fact">Enter the host PIN to run the game.</p>
+    <form id="pinForm"><div class="field"><label for="pin">Host PIN</label><input id="pin" type="password" autocomplete="current-password" required></div>
+    <div class="row"><button class="btn">Continue</button></div><p class="err" id="err">${esc(msg)}</p></form>`);
+  if (!gameId) return marquee(`<h1 class="big">Ready for a show?</h1><p class="fact">Start a game to get a join code for your team.</p>
+    <div class="row"><button class="btn" id="newGame" ${busy ? "disabled" : ""}>Start a new game</button></div><p class="err">${esc(msg)}</p>`);
+  if (!game) return marquee(`<div class="quote">Loading your game…</div>`);
+  const q = game.q, total = game.total_rounds;
+  switch (game.phase) {
+    case "lobby":
+      return marquee(`<div class="kick">Join at</div><div class="link">${esc(joinLink())}</div><div class="code">${esc(game.code)}</div>
+        <p class="fact">Paste the link in the Teams chat. Players pick a username, no sign-in needed.</p><div class="chips" id="chips"></div><p class="note" id="count"></p>`) +
+        `<div class="row"><button class="btn ghost" id="copy">Copy join link</button></div>
+        <div class="card"><h2>1. Pick the films</h2><div class="field"><label for="theme">Theme for Claude (optional)</label>
+        <input id="theme" placeholder="e.g. 80s classics, family films, Canadian movies" value="${esc(game.theme || "")}"></div>
+        <div class="row"><button class="btn" id="gen" ${busy ? "disabled" : ""}>${busy ? "Claude is writing questions…" : game.ready ? "Regenerate with Claude" : "Write 5 questions with Claude"}</button>
+        <button class="btn ghost" id="bank" ${busy ? "disabled" : ""}>Use built-in quotes</button></div>
+        <p class="note">${esc(msg || (game.ready ? `${total} questions ready (${game.src || "saved"}). Players can't see the answers.` : "No questions yet."))}</p></div>
+        <div class="card"><h2>2. Start the show</h2><p class="note">Each question runs ${TRIVIA.dur} seconds. Faster correct answers score more (500–1000). Share your screen in Teams with “Include sound” so everyone hears the line.</p>
+        <div class="row"><button class="btn" id="start" ${game.ready && !busy ? "" : "disabled"}>Start round 1</button><button class="btn ghost" id="newGame">New game, new code</button></div></div>`;
+    case "question":
+      return marquee(`<div class="kick">Round ${game.round} of ${total} · join code ${esc(game.code)}</div><div class="quote">“${esc(q.quote)}”</div>${q.who ? `<div class="who">— ${esc(q.who)}</div>` : ""}<div class="bar"><i id="bar"></i></div>`) +
+        optsHTML(q, { dis: true }) +
+        `<div class="row"><span class="timer" id="timer"></span><span class="pill" id="count"></span><button class="btn ghost" id="say">Play the line again</button><button class="btn" id="reveal" ${busy ? "disabled" : ""}>Reveal answer</button></div>`;
+    case "reveal":
+      return marquee(`<div class="kick">Round ${game.round} answer</div><div class="quote">${esc(q.options[game.correct])}${game.year ? ` <span style="color:var(--dim)">(${esc(game.year)})</span>` : ""}</div>${game.fact ? `<div class="fact">${esc(game.fact)}</div>` : ""}`) +
+        optsHTML(q, { dis: true, cls: (i) => (i === game.correct ? "win" : "dim") }) +
+        `<div class="row"><span class="pill">${players.filter((p) => p.last_gain > 0).length} of ${players.length} got it</span><button class="btn" id="toBoard" ${busy ? "disabled" : ""}>Show leaderboard</button></div>`;
+    case "board":
+      return `<div class="card"><h2>Leaderboard after round ${game.round} of ${total}</h2><div id="board"></div>
+        <div class="row"><button class="btn" id="next" ${busy ? "disabled" : ""}>${game.round >= total ? "Final results" : "Next question"}</button></div></div>`;
+    case "final":
+      return marquee(`<div class="kick">That's a wrap</div><h1 class="big">And the winner is… ${esc(ranked(players)[0]?.name || "nobody")}</h1>`) +
+        podiumHTML(players) + `<div class="card"><h2>Final standings</h2><div id="board"></div>
+        <div class="row"><button class="btn" id="again">Play again with the same players</button><button class="btn ghost" id="newGame">New game, new code</button></div></div>`;
+  }
+  return marquee(`<div class="quote">Intermission…</div>`);
+}
+
+function bind() {
+  const on = (id, fn) => document.getElementById(id)?.addEventListener("click", fn);
+  $("#pinForm")?.addEventListener("submit", checkPin);
+  on("newGame", newGame);
+  on("gen", () => generate(false)); on("bank", () => generate(true)); on("again", () => generate(false));
+  on("start", () => act("trivia_start_question", { p_round: 1 }));
+  on("say", () => speak(game.q.quote));
+  on("reveal", reveal);
+  on("toBoard", () => act("trivia_set_phase", { p_phase: "board" }));
+  on("next", () => game.round >= game.total_rounds ? act("trivia_set_phase", { p_phase: "final" }) : act("trivia_start_question", { p_round: game.round + 1 }));
+  on("copy", async (e) => { try { await navigator.clipboard.writeText(joinLink()); e.target.textContent = "Copied!"; } catch { e.target.textContent = "Select the link above to copy"; } });
+}
+
+function render() {
+  const k = viewKey();
+  if (k !== cur) { cur = k; main.innerHTML = build(); bind(); }
+  const ch = $("#chips");
+  if (ch) ch.innerHTML = players.map((p) => `<span class="chip">${esc(p.name)}</span>`).join("") || `<span class="note">No one has joined yet.</span>`;
+  const c = $("#count");
+  if (c && game) c.textContent = game.phase === "question" ? `${answeredCount()} of ${players.length} answered` : `${players.length} player${players.length === 1 ? "" : "s"} joined`;
+  const b = $("#board");
+  if (b) b.innerHTML = boardHTML(players, game?.phase === "final" ? 60 : 15);
+  tick();
+}
+
+function tick() {
+  if (!game || game.phase !== "question") return;
+  const r = remaining(), t = $("#timer"), b = $("#bar");
+  if (t) t.textContent = Math.ceil(r) + "s";
+  if (b) b.style.width = (r / TRIVIA.dur) * 100 + "%";
+  const all = players.length > 0 && answeredCount() >= players.length;
+  if (autoRevealed !== game.round && (r <= 0 || all)) { autoRevealed = game.round; setTimeout(reveal, all ? 800 : 1500); }
+}
+setInterval(tick, 250);
+
+function speak(text) {
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 0.95; speechSynthesis.speak(u); } catch {}
+}
+
+async function act(fn, args) {
+  busy = true; msg = ""; render();
+  try {
+    const r = await rpc(fn, { p_pin: pin, p_game: gameId, ...args });
+    if (r?.error === "bad_pin") { signOut("That PIN stopped working. Enter it again."); return; }
+    if (r?.error) msg = "Something went wrong: " + r.error;
+    const { data } = await sb.from("trivia_games").select("*").eq("id", gameId).maybeSingle();
+    if (data) onGame(data);
+  } catch (e) { msg = "Couldn't reach the game server. Check your connection and try again."; }
+  busy = false; cur = ""; render();
+}
+const reveal = () => game?.phase === "question" && act("trivia_reveal", {});
+
+async function checkPin(e) {
+  e.preventDefault();
+  const p = $("#pin").value.trim();
+  try {
+    if (await rpc("trivia_check_pin", { p_pin: p })) { pin = p; store.set("trivia-host-pin", p); msg = ""; cur = ""; boot(); }
+    else { $("#err").textContent = "That PIN isn't right. Too many wrong tries locks hosting for 10 minutes."; }
+  } catch { $("#err").textContent = "Couldn't reach the game server."; }
+}
+function signOut(m) { pin = null; store.del("trivia-host-pin"); msg = m; busy = false; cur = ""; render(); }
+
+async function newGame() {
+  busy = true; msg = ""; render();
+  try {
+    const r = await rpc("trivia_new_game", { p_pin: pin, p_theme: null });
+    if (r.error === "bad_pin") return signOut("That PIN stopped working. Enter it again.");
+    gameId = r.id; store.set("trivia-host-game", gameId); game = null; players = [];
+    busy = false; cur = ""; boot();
+  } catch { msg = "Couldn't create a game. Check your connection."; busy = false; cur = ""; render(); }
+}
+
+async function generate(useBank) {
+  const theme = ($("#theme")?.value || game.theme || "").trim().slice(0, 120);
+  busy = true; msg = ""; render();
+  let done = false;
+  if (!useBank) {
+    try {
+      const res = await fetch(TRIVIA.url + "/functions/v1/trivia-questions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: TRIVIA.key, Authorization: "Bearer " + TRIVIA.key },
+        body: JSON.stringify({ pin, game: gameId, theme, rounds: 5 }),
+      });
+      const r = await res.json().catch(() => ({}));
+      if (r.ok) done = true;
+      else if (r.error === "bad_pin") return signOut("That PIN stopped working. Enter it again.");
+      else msg = r.error === "no_api_key" ? "Claude isn't set up yet (no API key), so built-in quotes were used." : "Claude couldn't write questions just now, so built-in quotes were used.";
+    } catch { msg = "Claude couldn't be reached, so built-in quotes were used."; }
+  }
+  if (!done) {
+    const qs = [...BANK].sort(() => Math.random() - 0.5).slice(0, 5);
+    try { const r = await rpc("trivia_set_questions", { p_pin: pin, p_game: gameId, p_questions: qs, p_src: "built-in", p_theme: theme || null }); if (r.error) msg = "Couldn't save questions: " + r.error; }
+    catch { msg = "Couldn't save questions. Check your connection."; }
+  }
+  const { data } = await sb.from("trivia_games").select("*").eq("id", gameId).maybeSingle();
+  if (data) onGame(data);
+  busy = false; cur = ""; render();
+}
+
+function onGame(g) {
+  if (g.phase === "question" && g.round !== seenRound) {
+    const fresh = game && (game.phase !== "question" || game.round !== g.round);
+    seenRound = g.round;
+    let late = Date.now() - Date.parse(g.started_at);
+    localStart = fresh || !(late > 0 && late < TRIVIA.dur * 1000) ? Date.now() : Date.now() - late;
+    if (fresh) speak(g.q.quote);
+  }
+  if (g.phase !== "question") { seenRound = 0; autoRevealed = 0; }
+  game = g; render();
+}
+
+async function boot() {
+  render();
+  if (!pin || !gameId) return;
+  const { data } = await sb.from("trivia_games").select("id").eq("id", gameId).maybeSingle();
+  if (!data) { gameId = null; store.del("trivia-host-game"); cur = ""; render(); return; }
+  stop && stop();
+  stop = watchGame(gameId, onGame, (p) => { players = p; render(); });
+}
+boot();
+}
+</script>
+</body>
+</html>
