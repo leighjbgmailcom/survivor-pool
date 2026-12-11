@@ -7,13 +7,13 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="trivia.css?v=9">
+<link rel="stylesheet" href="trivia.css?v=10">
 </head>
 <body>
 <header class="top"><div class="brand mq">Now Showing: Name That Movie</div><div class="pill" id="status">Host</div></header>
 <main id="main"><div class="marquee"><div class="quote">Rolling the film…</div></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="common.js?v=9"></script>
+<script src="common.js?v=10"></script>
 <script>
 {
 // Built-in quotes. None says the movie's name; options = movies, actors = who says it (answer first in "actors" is shuffled below).
@@ -75,6 +75,8 @@ function build() {
         <div class="card"><h2>1. Pick the films</h2><div class="field"><label for="theme">Theme for Claude (optional)</label>
         <input id="theme" placeholder="e.g. 80s classics, family films, Canadian movies" value="${esc(game.theme || "")}"></div>
         <div class="field"><label for="mode">Type of clue</label><select id="mode">${MODES.map(([v, t]) => `<option value="${v}" ${v === (store.get("trivia-mode") || "quote") ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+        <div class="field"><label for="voice">Voice for reading clues</label><div class="row tight"><select id="voice">${voiceOptions()}</select><button class="btn ghost" id="tryVoice" type="button">Try it</button></div>
+        <p class="note">★ = natural-sounding voices. Microsoft Edge on Windows has the best ones (Clara, Aria, Jenny…).</p></div>
         <div class="row"><button class="btn" id="gen" ${busy ? "disabled" : ""}>${busy ? "Claude is writing questions (up to a minute)…" : game.ready ? "Regenerate with Claude" : "Write 5 questions with Claude"}</button>
         <button class="btn ghost" id="bank" ${busy ? "disabled" : ""}>Use built-in quotes</button></div>
         <p class="note">${esc(msg || (game.ready ? `${total} questions ready (${game.src === "saved questions" ? "from the saved library" : game.src === "saved + Claude" ? "some saved, some new from Claude" : game.src || "saved"}). Players can't see the answers.` : "No questions yet."))}</p></div>
@@ -108,7 +110,9 @@ function bind() {
   $("#pinForm")?.addEventListener("submit", checkPin);
   on("newGame", newGame);
   on("gen", () => generate(false));
-  $("#mode")?.addEventListener("change", (e) => store.set("trivia-mode", e.target.value)); on("bank", () => generate(true)); on("again", () => generate(false));
+  $("#mode")?.addEventListener("change", (e) => store.set("trivia-mode", e.target.value));
+  $("#voice")?.addEventListener("change", (e) => { store.set("trivia-voice", e.target.value); speak("Here's looking at you, kid."); });
+  on("tryVoice", () => speak("Here's looking at you, kid.")); on("bank", () => generate(true)); on("again", () => generate(false));
   on("start", () => act("trivia_start_question", { p_round: 1, p_step: 1 }));
   on("say", () => game.q.kind !== "emoji" && speak(game.q.quote));
   on("endGame", (e) => {
@@ -150,8 +154,40 @@ function tick() {
 }
 setInterval(tick, 250);
 
+// Voices: whatever this browser has. Edge's "Natural" (online) voices sound most human; Chrome has Google voices.
+let voices = [];
+function voiceScore(v) {
+  const n = v.name.toLowerCase(), l = (v.lang || "").toLowerCase();
+  let s = 0;
+  if (/natural|neural/.test(n)) s += 100; else if (/online/.test(n)) s += 60; else if (/^google/.test(n)) s += 40;
+  if (l.startsWith("en-ca")) s += 12; else if (l.startsWith("en-us")) s += 10; else if (l.startsWith("en-gb")) s += 8; else if (l.startsWith("en")) s += 4;
+  return s;
+}
+function loadVoices() {
+  try { voices = speechSynthesis.getVoices().filter((v) => (v.lang || "").toLowerCase().startsWith("en")).sort((a, b) => voiceScore(b) - voiceScore(a) || a.name.localeCompare(b.name)); } catch { voices = []; }
+  const sel = $("#voice"); if (sel) sel.innerHTML = voiceOptions();
+}
+try { speechSynthesis.onvoiceschanged = loadVoices; loadVoices(); } catch {}
+const voiceLabel = (v) => v.name.replace(/^Microsoft\s+/, "").replace(/\s*-\s*English.*$/, "").replace(/\s+Online\s*\(Natural\)/i, " (Natural)") + ` · ${v.lang}` + (voiceScore(v) >= 100 ? " ★" : "");
+function chosenVoice() {
+  const want = store.get("trivia-voice");
+  if (want === "off") return "off";
+  return voices.find((v) => v.voiceURI === want) || voices[0] || null;
+}
+function voiceOptions() {
+  const c = chosenVoice(), id = c === "off" ? "off" : c?.voiceURI;
+  if (!voices.length) return `<option value="">This browser's default voice</option><option value="off" ${id === "off" ? "selected" : ""}>Don't read clues out</option>`;
+  return voices.map((v) => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === id ? "selected" : ""}>${esc(voiceLabel(v))}</option>`).join("") +
+    `<option value="off" ${id === "off" ? "selected" : ""}>Don't read clues out</option>`;
+}
 function speak(text) {
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 0.95; speechSynthesis.speak(u); } catch {}
+  try {
+    speechSynthesis.cancel();
+    const v = chosenVoice(); if (v === "off") return;
+    const u = new SpeechSynthesisUtterance(text); u.rate = 0.95;
+    if (v) { u.voice = v; u.lang = v.lang; }
+    speechSynthesis.speak(u);
+  } catch {}
 }
 
 async function act(fn, args) {
