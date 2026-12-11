@@ -7,13 +7,13 @@
 <meta name="description" content="Join the movie quote trivia game: pick a username, then guess which movie each famous line is from.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="trivia.css">
+<link rel="stylesheet" href="trivia.css?v=3">
 </head>
 <body>
 <header class="top"><div class="brand mq">Now Showing: Name That Movie</div><div class="pill" id="status">Connecting…</div></header>
 <main id="main"><div class="marquee"><div class="quote">Rolling the film…</div></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="common.js"></script>
+<script src="common.js?v=3"></script>
 <script>
 {
 const main = $("#main"), status = $("#status");
@@ -135,6 +135,7 @@ async function answer(i) {
 
 async function start() {
   render();
+  if (!code) { status.textContent = "Not joined"; return; }
   const { data, error } = await sb.from("trivia_games").select("id").eq("code", code).maybeSingle();
   if (error || !data) { code = ""; cur = ""; render(); $("#err") && ($("#err").textContent = error ? "Couldn't reach the game." : "No game with that code."); status.textContent = "Not connected"; return; }
   const saved = store.get("trivia-" + code);

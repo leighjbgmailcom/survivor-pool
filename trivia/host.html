@@ -7,13 +7,13 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="trivia.css">
+<link rel="stylesheet" href="trivia.css?v=3">
 </head>
 <body>
 <header class="top"><div class="brand mq">Now Showing: Name That Movie</div><div class="pill" id="status">Host</div></header>
 <main id="main"><div class="marquee"><div class="quote">Rolling the film…</div></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="common.js"></script>
+<script src="common.js?v=3"></script>
 <script>
 {
 // Built-in quotes. None says the movie's name; options = movies, actors = who says it (answer first in "actors" is shuffled below).
@@ -64,7 +64,7 @@ function build() {
     <div class="row"><button class="btn">Continue</button></div><p class="err" id="err">${esc(msg)}</p></form>`);
   if (!gameId) return marquee(`<h1 class="big">Ready for a show?</h1><p class="fact">Start a game to get a join code for your team.</p>
     <div class="row"><button class="btn" id="newGame" ${busy ? "disabled" : ""}>Start a new game</button></div><p class="err">${esc(msg)}</p>`);
-  if (!game) return marquee(`<div class="quote">Loading your game…</div>`);
+  if (!game) return marquee(`<div class="quote">Loading your game…</div><div class="row"><button class="btn ghost" id="newGame">Start a new game instead</button></div>`);
   const q = game.q, total = game.total_rounds;
   switch (game.phase) {
     case "lobby":
@@ -73,7 +73,7 @@ function build() {
         `<div class="row"><button class="btn ghost" id="copy">Copy join link</button></div>
         <div class="card"><h2>1. Pick the films</h2><div class="field"><label for="theme">Theme for Claude (optional)</label>
         <input id="theme" placeholder="e.g. 80s classics, family films, Canadian movies" value="${esc(game.theme || "")}"></div>
-        <div class="row"><button class="btn" id="gen" ${busy ? "disabled" : ""}>${busy ? "Claude is writing questions…" : game.ready ? "Regenerate with Claude" : "Write 5 questions with Claude"}</button>
+        <div class="row"><button class="btn" id="gen" ${busy ? "disabled" : ""}>${busy ? "Claude is writing questions (up to a minute)…" : game.ready ? "Regenerate with Claude" : "Write 5 questions with Claude"}</button>
         <button class="btn ghost" id="bank" ${busy ? "disabled" : ""}>Use built-in quotes</button></div>
         <p class="note">${esc(msg || (game.ready ? `${total} questions ready (${game.src || "saved"}). Players can't see the answers.` : "No questions yet."))}</p></div>
         <div class="card"><h2>2. Start the show</h2><p class="note">Each movie has three parts (the movie, who said it, the year), ${TRIVIA.dur} seconds each. Faster correct answers score more (500–1000 a part). Share your screen in Teams with “Include sound” so everyone hears the line.</p>
