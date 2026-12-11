@@ -13,6 +13,17 @@ const LETTERS = "ABCD";
 const PARTS = ["Which movie is it from?", "Who said it?", "What year did it come out?"];
 const BONUS_NOTE = "Points for each right answer (faster = more), plus a bonus: 250 for two right, 750 for all three.";
 const PART_SHORT = ["The movie", "Who said it", "The year"];
+const MODES = [["quote", "Famous quote"], ["poster", "Poster (described)"], ["emoji", "Emoji clue"], ["scene", "Famous scene"], ["mix", "Mix it up"]];
+const KIND_LABEL = { quote: "The line", poster: "The poster", emoji: "Emoji clue", scene: "Famous scene" };
+const partLabel = (n, kind) => (n === 1 && kind && kind !== "quote" ? (kind === "scene" ? "Who's in that scene?" : "Who starred in it?") : PARTS[n]);
+const whoLabel = (kind) => (kind && kind !== "quote" ? "The star" : "Who said it");
+function clueHTML(q) {
+  const k = q.kind || "quote";
+  const label = k === "quote" ? "" : `<div class="clue-kind">${KIND_LABEL[k]}</div>`;
+  if (k === "emoji") return label + `<div class="quote emoji">${esc(q.quote)}</div>`;
+  if (k === "quote") return `<div class="quote">“${esc(q.quote)}”</div>`;
+  return label + `<div class="quote desc">${esc(q.quote)}</div>`;
+}
 
 // Four years to choose from: the right one plus three nearby, shuffled.
 function makeYears(year) {

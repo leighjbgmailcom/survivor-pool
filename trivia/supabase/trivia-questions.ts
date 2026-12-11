@@ -21,7 +21,7 @@ async function rpc(fn: string, args: unknown) {
   return r.json();
 }
 
-type Q = { quote: string; who?: string; options: string[]; answer: number; actors: string[]; actorAnswer: number; year: number | string; fact?: string };
+type Q = { kind?: string; quote: string; who?: string; options: string[]; answer: number; actors: string[]; actorAnswer: number; year: number | string; fact?: string };
 const four = (a: unknown) => Array.isArray(a) && a.length === 4 && a.every((o) => typeof o === "string" && o.trim()) &&
   new Set(a.map((o: string) => o.trim().toLowerCase())).size === 4;
 const idx = (n: unknown) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 3;
@@ -52,11 +52,13 @@ function makeYears(year: number) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "method" }, 405);
-  let body: { pin?: string; game?: string; theme?: string; rounds?: number };
+  let body: { pin?: string; game?: string; theme?: string; rounds?: number; mode?: string };
   try { body = await req.json(); } catch { return json({ error: "bad_request" }, 400); }
   const pin = String(body.pin || ""), game = String(body.game || "");
   const theme = String(body.theme || "").slice(0, 120).replace(/[\r\n]+/g, " ");
   const rounds = Math.min(10, Math.max(1, Number(body.rounds) || 5));
+  const MODES = ["quote", "poster", "emoji", "scene", "mix"];
+  const mode = MODES.includes(String(body.mode)) ? String(body.mode) : "quote";
   if (!/^[0-9a-f-]{36}$/i.test(game)) return json({ error: "bad_game" }, 400);
   if ((await rpc("trivia_check_pin", { p_pin: pin })) !== true) return json({ error: "bad_pin" }, 403);
 
@@ -66,18 +68,26 @@ Deno.serve(async (req) => {
   const themeLine = theme
     ? ` Theme requested by the host: "${theme}". Every movie must clearly fit it: movies set in or about that world (its sport, jobs, places, everyday moments) or characters who do that. A player should be able to see why each movie fits the theme. If there aren't enough real matches, use the closest movies that genuinely relate, never unrelated ones.`
     : " Mix decades and genres, mostly crowd-pleasers.";
+  const CLUES: Record<string, string> = {
+    quote: `"kind": "quote". "clue": a famous line spoken in the movie. It must NOT contain the movie's title or most of its words (for example, "I am Iron Man" is not allowed for Iron Man). Use only short, famous catchphrases that are widely quoted, 15 words or fewer, and only ones you are certain come from that movie and that character. Only lines clearly said by one character. No song lyrics. "actor" = the actor who says the line; "who" = that character.`,
+    poster: `"kind": "poster". "clue": describe the movie's best-known poster in your own words, in one or two sentences (under 30 words): what is pictured, the setting, colours and poses. Don't name the movie, any actor or character, and don't quote any text from the poster. "actor" = the movie's lead actor; "who" = their character.`,
+    emoji: `"kind": "emoji". "clue": 3 to 6 emoji that hint at the plot or most famous moments. Emoji only, no letters, numbers or words. "actor" = the movie's lead actor; "who" = their character.`,
+    scene: `"kind": "scene". "clue": one sentence (under 25 words) describing the movie's most iconic scene in your own words, without naming the movie, actors or characters. "actor" = the actor at the centre of that scene; "who" = their character.`,
+  };
+  const clueRule = mode === "mix"
+    ? `Mix the clue types: spread the questions across these kinds, about equally:\n${Object.values(CLUES).map((c) => "  * " + c).join("\n")}`
+    : CLUES[mode];
   const promptFor = (n: number, avoid: string[]) => `You write questions for a friendly workplace movie trivia game played on a video call.
-Write ${n} questions. Each one shows a famous, well-known line spoken in a movie. Players answer three things about it: which movie, which actor said it, and what year the movie came out.${themeLine}
+Write ${n} questions. Each one shows a clue about a well-known movie. Players answer three things: which movie, which actor (see below), and what year the movie came out.${themeLine}
+Clue: ${clueRule}
 Rules:
-- The line must NOT contain the movie's title or most of its words (for example, "I am Iron Man" is not allowed for Iron Man, and "Catch me if you can" is not allowed for Catch Me If You Can). Pick a different line from that movie instead.
-- Use only short, famous catchphrases that are widely quoted (the kind printed on lists of best-known movie lines), and only ones you are certain come from that movie and that character. Don't make up lines; if you aren't certain, pick another movie.
-- The line must be 15 words or fewer, recognisable, and suitable for work (no profanity, nothing crude or violent). Avoid violent gangster and crime movies.
-- Only use lines clearly said by one character, so the actor answer isn't in doubt.
-- Use ${n} different movies. Favour movies whose famous line you know for sure; a well-known pick is better than a wrong quote.${avoid.length ? ` These movies were used in recent games, so don't use them: ${avoid.join("; ")}.` : ""}
-- "movie": the movie the line is from. "wrongMovies": 3 other real movie titles that are plausible guesses (similar era or genre, on theme where possible), none of them the right movie.
-- "actor": the actor who says the line (name only). "wrongActors": 3 other real actors who are plausible guesses (similar era, ideally some from the same movie), not the right actor.
+- Pick movies most people at work would know. Favour movies you know well; a well-known pick is better than a wrong clue.
+- Clues must be suitable for work (no profanity, nothing crude or violent). Avoid violent gangster and crime movies.
+- Use ${n} different movies.${avoid.length ? ` These movies were used in recent games, so don't use them: ${avoid.join("; ")}.` : ""}
+- "movie": the right movie. "wrongMovies": 3 other real movie titles that are plausible guesses (similar era or genre, on theme where possible).
+- "actor": the right actor (name only). "wrongActors": 3 other real actors who are plausible guesses (similar era, ideally some from the same movie).
 - "who": the character's name. "year": the movie's release year as a number. "fact": one short fun fact about the movie that you are confident is true.
-- Before you answer, check each question: is the line really from that movie, said by that actor's character, and is the year right? Drop any you're unsure of.
+- Before you answer, check each question: is the clue right for that movie, is the actor right, and is the year right? Drop any you're unsure of.
 Reply only by calling the save_questions tool, once, with all of them. Don't write anything else.`;
   const str = { type: "string" }, list3 = { type: "array", items: str, minItems: 3, maxItems: 3 };
   const TOOL = {
@@ -86,13 +96,13 @@ Reply only by calling the save_questions tool, once, with all of them. Don't wri
     input_schema: {
       type: "object", required: ["questions"],
       properties: { questions: { type: "array", items: { type: "object",
-        required: ["quote", "movie", "wrongMovies", "actor", "wrongActors", "who", "year", "fact"],
-        properties: { quote: str, movie: str, wrongMovies: list3, actor: str, wrongActors: list3, who: str, year: { type: "integer" }, fact: str } } } },
+        required: ["kind", "clue", "movie", "wrongMovies", "actor", "wrongActors", "who", "year", "fact"],
+        properties: { kind: { type: "string", enum: ["quote", "poster", "emoji", "scene"] }, clue: str, movie: str, wrongMovies: list3, actor: str, wrongActors: list3, who: str, year: { type: "integer" }, fact: str } } } },
     },
   };
 
   const tidy = (q: Q) => ({
-    quote: q.quote.trim().slice(0, 200), who: String(q.who || "").slice(0, 60),
+    kind: q.kind || "quote", quote: q.quote.trim().slice(0, 200), who: String(q.who || "").slice(0, 60),
     options: q.options.map((o) => o.trim().slice(0, 80)), answer: q.answer,
     actors: q.actors.map((o) => o.trim().slice(0, 60)), actorAnswer: q.actorAnswer,
     year: String(Number(q.year)), fact: String(q.fact || "").slice(0, 280), ...makeYears(Number(q.year)),
@@ -101,7 +111,7 @@ Reply only by calling the save_questions tool, once, with all of them. Don't wri
   const db = (path: string, init: RequestInit = {}) => fetch(`${SB_URL}/rest/v1/${path}`, {
     ...init, headers: { apikey: SVC, Authorization: `Bearer ${SVC}`, "Content-Type": "application/json", ...(init.headers || {}) },
   });
-  const themeKey = "v2:" + (theme.toLowerCase().replace(/\s+/g, " ").trim() || "general"); // v2: questions saved after the answer-checking fix
+  const themeKey = `v2:${mode === "quote" ? "" : mode + ":"}` + (theme.toLowerCase().replace(/\s+/g, " ").trim() || "general"); // v2: questions saved after the answer-checking fix
 
   // Movies used in the last few games, so a new game feels new.
   let recent: string[] = [];
@@ -148,18 +158,23 @@ Reply only by calling the save_questions tool, once, with all of them. Don't wri
       try { const m = text.match(/\{[\s\S]*\}/); qs = JSON.parse(m ? m[0] : text).questions || []; } catch { /* handled below */ }
     }
     if (!qs.length) { lastProblem = `Claude sent no questions (${data.stop_reason || "no reason"})`; console.error("empty", JSON.stringify(data).slice(0, 300)); continue; }
-    type Raw = { quote?: string; movie?: string; wrongMovies?: string[]; actor?: string; wrongActors?: string[]; who?: string; year?: number; fact?: string };
+    type Raw = { kind?: string; clue?: string; quote?: string; movie?: string; wrongMovies?: string[]; actor?: string; wrongActors?: string[]; who?: string; year?: number; fact?: string };
     const real = (x: unknown) => typeof x === "string" && x.trim().length >= 2 && !/^(x|a|n\/a|none|unknown|tbd|\.\.\.)$/i.test(x.trim());
     const build = (raw: Raw): Q | null => {
-      if (!real(raw.quote) || !real(raw.movie) || !real(raw.actor) || !Array.isArray(raw.wrongMovies) || !Array.isArray(raw.wrongActors)) return null;
+      raw.quote = raw.clue ?? raw.quote;
+      const kind = ["quote", "poster", "emoji", "scene"].includes(String(raw.kind)) ? String(raw.kind) : "quote";
+      if (mode !== "mix" && kind !== mode) return null;
+      if (kind === "emoji" && /[A-Za-z0-9]/.test(raw.quote || "")) return null;
+      if (!(kind === "emoji" ? (raw.quote || "").trim().length >= 2 : real(raw.quote)) || !real(raw.movie) || !real(raw.actor) || !Array.isArray(raw.wrongMovies) || !Array.isArray(raw.wrongActors)) return null;
       if (!raw.wrongMovies.every(real) || !raw.wrongActors.every(real)) return null;
       const options = [raw.movie!, ...raw.wrongMovies.slice(0, 3)].map((t) => t.trim()).sort(() => Math.random() - 0.5);
       const actors = [raw.actor!, ...raw.wrongActors.slice(0, 3)].map((t) => t.trim()).sort(() => Math.random() - 0.5);
-      return { quote: raw.quote!, who: raw.who || "", options, answer: options.indexOf(raw.movie!.trim()), actors, actorAnswer: actors.indexOf(raw.actor!.trim()), year: raw.year ?? 0, fact: raw.fact || "" };
+      return { kind, quote: raw.quote!, who: raw.who || "", options, answer: options.indexOf(raw.movie!.trim()), actors, actorAnswer: actors.indexOf(raw.actor!.trim()), year: raw.year ?? 0, fact: raw.fact || "" };
     };
-    const seenQuotes = new Set(out.map((o) => squash(o.quote)));
+    const clueKey = (c: string) => squash(c) || c.replace(/\s+/g, "");
+    const seenQuotes = new Set(out.map((o) => clueKey(o.quote)));
     const built = (qs as unknown as Raw[]).map((x) => (x && "movie" in x ? build(x) : (x as unknown as Q))).filter((x): x is Q => !!x)
-      .filter((q) => { const k = squash(q.quote); if (seenQuotes.has(k)) return false; seenQuotes.add(k); return true; });
+      .filter((q) => { const k = clueKey(q.quote); if (seenQuotes.has(k)) return false; seenQuotes.add(k); return true; });
     const good = built.filter(valid), dropped = qs.length - good.length;
     if (dropped) console.log(`dropped ${dropped} of ${qs.length} (title in the line or missing details)`);
     for (const q of good) {

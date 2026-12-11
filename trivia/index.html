@@ -7,13 +7,13 @@
 <meta name="description" content="Join the movie quote trivia game: pick a username, then guess which movie each famous line is from.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="trivia.css?v=8">
+<link rel="stylesheet" href="trivia.css?v=9">
 </head>
 <body>
 <header class="top"><div class="brand mq">Now Showing: Name That Movie</div><div class="pill" id="status">Connecting…</div></header>
 <main id="main"><div class="marquee"><div class="quote">Rolling the film…</div></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="common.js?v=8"></script>
+<script src="common.js?v=9"></script>
 <script>
 {
 const main = $("#main"), status = $("#status");
@@ -53,9 +53,9 @@ function build() {
       return marquee(`<div class="kick">You're in, ${esc(me.name)}</div><h1 class="big">Lights down soon</h1><p class="fact">Watch the host's screen in Teams. Answer here.</p><div class="chips" id="chips"></div>`);
     case "question": {
       const st = partNow();
-      const head = `<div class="kick">Movie ${game.round} of ${total}</div><div class="quote">“${esc(q.quote)}”</div><div class="bar"><i id="bar"></i></div>`;
+      const head = `<div class="kick">Movie ${game.round} of ${total}</div>${clueHTML(q)}<div class="bar"><i id="bar"></i></div>`;
       if (st > 3) return marquee(head + `<h2 style="margin-top:16px">All three locked in!</h2><p class="fact">Fingers crossed. Answers come up when time's up.</p>`) + `<div class="row"><span class="timer" id="timer"></span></div>`;
-      return marquee(head + `<h2 style="margin-top:14px;color:var(--gold)">${st} of 3 · ${PARTS[st - 1]}</h2>`) +
+      return marquee(head + `<h2 style="margin-top:14px;color:var(--gold)">${st} of 3 · ${partLabel(st - 1, q.kind)}</h2>`) +
         optsHTML(q, { list: q.parts[st - 1] }) +
         `<div class="row"><span class="timer" id="timer"></span></div><p class="err" id="err" style="text-align:center"></p>`;
     }
@@ -67,7 +67,7 @@ function build() {
       const bonus = r && r.last_bonus ? `<div><span>${right === 3 ? "All three right" : "Two right"}</span><i class="pts bonus">+${r.last_bonus} bonus</i></div>` : "";
       return marquee(`<div class="kick">Movie ${game.round}</div><h1 class="big">${right === 3 ? "All three!" : right ? `${right} of 3 right` : "None this time"}</h1>
         <p class="fact">${r && r.last_gain ? `You earned ${r.last_gain} points${right >= 2 ? " (bonus included)" : ""}.` : "No points this round."}</p>
-        <div class="answers">${line(0, "The movie")}${line(1, "Who said it", q.who ? ` <em>as ${esc(q.who)}</em>` : "")}${line(2, "The year")}${bonus}</div>${game.fact ? `<p class="fact">${esc(game.fact)}</p>` : ""}`);
+        <div class="answers">${line(0, "The movie")}${line(1, whoLabel(q.kind), q.who ? ` <em>as ${esc(q.who)}</em>` : "")}${line(2, "The year")}${bonus}</div>${game.fact ? `<p class="fact">${esc(game.fact)}</p>` : ""}`);
     }
     case "board": {
       const rk = ranked(players), pos = rk.findIndex((p) => p.id === me.player_id);
