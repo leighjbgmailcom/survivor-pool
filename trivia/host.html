@@ -7,13 +7,13 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="trivia.css?v=7">
+<link rel="stylesheet" href="trivia.css?v=8">
 </head>
 <body>
 <header class="top"><div class="brand mq">Now Showing: Name That Movie</div><div class="pill" id="status">Host</div></header>
 <main id="main"><div class="marquee"><div class="quote">Rolling the film…</div></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="common.js?v=7"></script>
+<script src="common.js?v=8"></script>
 <script>
 {
 // Built-in quotes. None says the movie's name; options = movies, actors = who says it (answer first in "actors" is shuffled below).
@@ -76,24 +76,24 @@ function build() {
         <input id="theme" placeholder="e.g. 80s classics, family films, Canadian movies" value="${esc(game.theme || "")}"></div>
         <div class="row"><button class="btn" id="gen" ${busy ? "disabled" : ""}>${busy ? "Claude is writing questions (up to a minute)…" : game.ready ? "Regenerate with Claude" : "Write 5 questions with Claude"}</button>
         <button class="btn ghost" id="bank" ${busy ? "disabled" : ""}>Use built-in quotes</button></div>
-        <p class="note">${esc(msg || (game.ready ? `${total} questions ready (${game.src || "saved"}). Players can't see the answers.` : "No questions yet."))}</p></div>
+        <p class="note">${esc(msg || (game.ready ? `${total} questions ready (${game.src === "saved questions" ? "from the saved library" : game.src === "saved + Claude" ? "some saved, some new from Claude" : game.src || "saved"}). Players can't see the answers.` : "No questions yet."))}</p></div>
         <div class="card"><h2>2. Start the show</h2><p class="note">Each movie: players answer the movie, who said it and the year back to back, all within ${TRIVIA.dur} seconds. ${BONUS_NOTE} Share your screen in Teams with “Include sound” so everyone hears the line.</p>
         <div class="row"><button class="btn" id="start" ${game.ready && !busy ? "" : "disabled"}>Start round 1</button><button class="btn ghost" id="newGame">New game, new code</button></div></div>`;
     case "question":
       return marquee(`<div class="kick">Movie ${game.round} of ${total} · join code ${esc(game.code)}</div><div class="quote">“${esc(q.quote)}”</div><div class="bar"><i id="bar"></i></div>`) +
         `<div class="parts">${q.parts.map((list, n) => `<div class="part"><h3>${n + 1}. ${PARTS[n]}</h3><ol>${list.map((o, i) => `<li><b>${LETTERS[i]}</b> ${esc(o)}</li>`).join("")}</ol></div>`).join("")}</div>` +
-        `<div class="row"><span class="timer" id="timer"></span><span class="pill" id="count"></span><button class="btn ghost" id="say">Play the line again</button><button class="btn" id="reveal" ${busy ? "disabled" : ""}>Reveal answers</button></div>`;
+        `<div class="row"><span class="timer" id="timer"></span><span class="pill" id="count"></span><button class="btn ghost" id="say">Play the line again</button><button class="btn" id="reveal" ${busy ? "disabled" : ""}>Reveal answers</button><button class="btn ghost" id="endGame">End game</button></div>`;
     case "reveal": {
       const [a1, a2, a3] = q.answers;
       return marquee(`<div class="kick">Movie ${game.round} answers</div><div class="quote">“${esc(q.quote)}”</div>
         <div class="answers"><div><span>The movie</span><b>${esc(q.parts[0][a1])}</b></div>
         <div><span>Who said it</span><b>${esc(q.parts[1][a2])}${q.who ? ` <em>as ${esc(q.who)}</em>` : ""}</b></div>
         <div><span>The year</span><b>${esc(q.parts[2][a3])}</b></div></div>${game.fact ? `<div class="fact">${esc(game.fact)}</div>` : ""}`) +
-        `<div class="row"><span class="pill">${players.filter((p) => p.last_gain > 0).length} of ${players.length} scored</span><button class="btn" id="toBoard" ${busy ? "disabled" : ""}>Show leaderboard</button></div>`;
+        `<div class="row"><span class="pill">${players.filter((p) => p.last_gain > 0).length} of ${players.length} scored</span><button class="btn" id="toBoard" ${busy ? "disabled" : ""}>Show leaderboard</button><button class="btn ghost" id="endGame">End game</button></div>`;
     }
     case "board":
       return `<div class="card"><h2>Leaderboard after movie ${game.round} of ${total}</h2><div id="board"></div>
-        <div class="row"><button class="btn" id="next" ${busy ? "disabled" : ""}>${game.round >= total ? "Final results" : "Next question"}</button></div></div>`;
+        <div class="row"><button class="btn" id="next" ${busy ? "disabled" : ""}>${game.round >= total ? "Final results" : "Next question"}</button>${game.round < total ? '<button class="btn ghost" id="endGame">End game</button>' : ""}</div></div>`;
     case "final":
       return marquee(`<div class="kick">That's a wrap</div><h1 class="big">And the winner is… ${esc(ranked(players)[0]?.name || "nobody")}</h1>`) +
         podiumHTML(players) + `<div class="card"><h2>Final standings</h2><div id="board"></div>
@@ -109,6 +109,12 @@ function bind() {
   on("gen", () => generate(false)); on("bank", () => generate(true)); on("again", () => generate(false));
   on("start", () => act("trivia_start_question", { p_round: 1, p_step: 1 }));
   on("say", () => speak(game.q.quote));
+  on("endGame", (e) => {
+    const b = e.currentTarget;
+    if (b.dataset.sure) { speechSynthesis?.cancel?.(); act("trivia_end_game", {}); return; }
+    b.dataset.sure = "1"; b.textContent = "Tap again to end the game"; b.classList.add("warn");
+    setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = "End game"; b.classList.remove("warn"); } }, 4000);
+  });
   on("reveal", reveal);
   on("toBoard", () => act("trivia_set_phase", { p_phase: "board" }));
   on("next", () => game.round >= game.total_rounds ? act("trivia_set_phase", { p_phase: "final" }) : act("trivia_start_question", { p_round: game.round + 1, p_step: 1 }));
