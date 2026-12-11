@@ -80,3 +80,11 @@ main{max-width:1100px;margin:0 auto;padding:18px max(4vw,16px) 48px}
 .board.pre li::before{visibility:hidden}
 .answers .pts{font-style:normal;align-self:flex-start;margin-top:4px;font-weight:800;font-size:14px;background:#9ff0c9;color:#0e2b1f;border-radius:999px;padding:2px 10px}
 .answers .pts.bonus{background:var(--gold);color:#2a0408}
+
+.you{text-align:center;color:var(--dim);font-size:15px;margin:-6px 0 12px}.you b{color:var(--gold);font-size:18px}
+.board li{grid-template-areas:"r n g s"}
+.board li::before{grid-area:r}.board .n{grid-area:n}.board .g{grid-area:g}.board .s{grid-area:s}
+@media(max-width:600px){
+  .board li{grid-template-columns:36px minmax(0,1fr) auto;grid-template-areas:"r n s" "r g g";row-gap:4px}
+  .board .g{justify-content:flex-start}
+}

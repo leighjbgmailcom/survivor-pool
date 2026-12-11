@@ -7,13 +7,13 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="trivia.css?v=6">
+<link rel="stylesheet" href="trivia.css?v=7">
 </head>
 <body>
 <header class="top"><div class="brand mq">Now Showing: Name That Movie</div><div class="pill" id="status">Host</div></header>
 <main id="main"><div class="marquee"><div class="quote">Rolling the film…</div></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="common.js?v=6"></script>
+<script src="common.js?v=7"></script>
 <script>
 {
 // Built-in quotes. None says the movie's name; options = movies, actors = who says it (answer first in "actors" is shuffled below).
@@ -193,7 +193,8 @@ async function generate(useBank) {
       const r = await res.json().catch(() => ({}));
       if (r.ok) done = true;
       else if (r.error === "bad_pin") return signOut("That PIN stopped working. Enter it again.");
-      else msg = r.error === "no_api_key" ? "Claude isn't set up yet (no API key), so built-in quotes were used." : "Claude couldn't write questions just now, so built-in quotes were used.";
+      else msg = r.error === "no_api_key" ? "Claude isn't set up yet (no API key), so built-in quotes were used."
+        : `Claude couldn't write a full set${r.detail ? ` (${r.detail})` : ""}, so built-in quotes were used. Try again, or try a broader theme.`;
     } catch { msg = "Claude couldn't be reached, so built-in quotes were used."; }
   }
   if (!done) {

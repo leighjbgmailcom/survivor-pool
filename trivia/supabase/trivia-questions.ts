@@ -63,39 +63,52 @@ Deno.serve(async (req) => {
   const key = Deno.env.get("ANTHROPIC_API_KEY");
   if (!key) return json({ error: "no_api_key" }, 500);
 
-  const ask = rounds + 3; // a few spare, in case some don't pass the checks
-  const prompt = `You write questions for a friendly workplace movie trivia game played on a video call.
-Write ${ask} questions. Each one shows a famous, well-known line spoken in a movie. Players answer three things about it: which movie, which actor said it, and what year the movie came out.
+  const themeLine = theme
+    ? ` Theme requested by the host: "${theme}". Read it loosely and make every question fit it in some way: movies set in or about that world (its jobs, places, everyday moments), characters who do that kind of work, or famous lines that fit the theme. If there aren't enough great matches, use the closest well-known movies and lines you can, but stay on theme.`
+    : " Mix decades and genres, mostly crowd-pleasers.";
+  const promptFor = (n: number, avoid: string[]) => `You write questions for a friendly workplace movie trivia game played on a video call.
+Write ${n} questions. Each one shows a famous, well-known line spoken in a movie. Players answer three things about it: which movie, which actor said it, and what year the movie came out.${themeLine}
 Rules:
-- The line must NOT contain the movie's title or most of its words (for example, "I am Iron Man" is not allowed for Iron Man, and "Catch me if you can" is not allowed for Catch Me If You Can). Pick a different famous line from that movie instead.
-- The line must be 15 words or fewer, genuinely well known, and suitable for work (no profanity, nothing crude or violent).
+- The line must NOT contain the movie's title or most of its words (for example, "I am Iron Man" is not allowed for Iron Man, and "Catch me if you can" is not allowed for Catch Me If You Can). Pick a different line from that movie instead.
+- The line must be 15 words or fewer, recognisable, and suitable for work (no profanity, nothing crude or violent).
 - Only use lines clearly said by one character, so the actor answer isn't in doubt.
-- Use ${ask} different movies.${theme ? ` Theme requested by the host: "${theme}".` : " Mix decades and genres, mostly crowd-pleasers."}
-- "options": 4 movie titles, the right one plus 3 plausible wrong ones from a similar era or genre. "answer" = index of the right one. Vary its position.
+- Use ${n} different movies.${avoid.length ? ` Don't use these movies: ${avoid.join("; ")}.` : ""}
+- "options": 4 movie titles, the right one plus 3 plausible wrong ones from a similar era or genre (on theme where possible). "answer" = index of the right one. Vary its position.
 - "actors": 4 actor names (names only), the one who says the line plus 3 plausible others (similar era, ideally some from the same movie). "actorAnswer" = index of the right one. Vary its position.
 - "who": the character's name. "year": the movie's release year as a number. "fact": one short fun fact about the movie that you are confident is true.
 Return only JSON, no other text: {"questions":[{"quote":"...","who":"...","options":["...","...","...","..."],"answer":0,"actors":["...","...","...","..."],"actorAnswer":2,"year":1994,"fact":"..."}]}`;
 
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 5000, messages: [{ role: "user", content: prompt }] }),
-  });
-  if (!r.ok) return json({ error: "claude_failed", status: r.status, detail: (await r.text()).slice(0, 300) }, 502);
-  const data = await r.json();
-  const text: string = (data.content || []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("");
-  let qs: Q[] = [];
-  try {
-    const m = text.match(/\{[\s\S]*\}/);
-    qs = JSON.parse(m ? m[0] : text).questions || [];
-  } catch { return json({ error: "bad_ai_output" }, 502); }
-  const out = qs.filter(valid).slice(0, rounds).map((q) => ({
+  const tidy = (q: Q) => ({
     quote: q.quote.trim().slice(0, 200), who: String(q.who || "").slice(0, 60),
     options: q.options.map((o) => o.trim().slice(0, 80)), answer: q.answer,
     actors: q.actors.map((o) => o.trim().slice(0, 60)), actorAnswer: q.actorAnswer,
     year: String(Number(q.year)), fact: String(q.fact || "").slice(0, 280), ...makeYears(Number(q.year)),
-  }));
-  if (out.length < rounds) return json({ error: "bad_ai_output", kept: out.length }, 502);
+  });
+  const out: ReturnType<typeof tidy>[] = [];
+  let lastProblem = "";
+  for (let attempt = 0; attempt < 2 && out.length < rounds; attempt++) {
+    const need = rounds - out.length;
+    const used = out.map((q) => q.options[q.answer]);
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 5000, messages: [{ role: "user", content: promptFor(need + 3, used) }] }),
+    });
+    if (!r.ok) { lastProblem = `Claude answered ${r.status}`; console.error("claude", r.status, (await r.text()).slice(0, 300)); continue; }
+    const data = await r.json();
+    const text: string = (data.content || []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("");
+    let qs: Q[] = [];
+    try { const m = text.match(/\{[\s\S]*\}/); qs = JSON.parse(m ? m[0] : text).questions || []; }
+    catch { lastProblem = "Claude's answer wasn't readable"; console.error("unreadable", text.slice(0, 300)); continue; }
+    const good = qs.filter(valid), dropped = qs.length - good.length;
+    if (dropped) console.log(`dropped ${dropped} of ${qs.length} (title in the line or missing details)`);
+    for (const q of good) {
+      const title = q.options[q.answer].trim().toLowerCase();
+      if (out.length < rounds && !out.some((o) => o.options[o.answer].toLowerCase() === title)) out.push(tidy(q));
+    }
+    if (out.length < rounds) lastProblem = `only ${out.length} of ${rounds} questions passed the checks`;
+  }
+  if (out.length < rounds) return json({ error: "bad_ai_output", kept: out.length, detail: lastProblem }, 502);
 
   const saved = await rpc("trivia_set_questions", { p_pin: pin, p_game: game, p_questions: out, p_src: "Claude", p_theme: theme || null });
   if (!saved || saved.error) return json({ error: saved?.error || "save_failed" }, 400);

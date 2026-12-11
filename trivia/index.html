@@ -7,13 +7,13 @@
 <meta name="description" content="Join the movie quote trivia game: pick a username, then guess which movie each famous line is from.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="trivia.css?v=6">
+<link rel="stylesheet" href="trivia.css?v=7">
 </head>
 <body>
 <header class="top"><div class="brand mq">Now Showing: Name That Movie</div><div class="pill" id="status">Connecting…</div></header>
 <main id="main"><div class="marquee"><div class="quote">Rolling the film…</div></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="common.js?v=6"></script>
+<script src="common.js?v=7"></script>
 <script>
 {
 const main = $("#main"), status = $("#status");
@@ -95,7 +95,7 @@ function bind() {
 
 function render() {
   const k = viewKey();
-  if (k !== cur) { cur = k; main.innerHTML = build(); bind(); }
+  if (k !== cur) { cur = k; main.innerHTML = (me ? `<div class="you">Playing as <b>${esc(me.name)}</b></div>` : "") + build(); bind(); }
   const ch = $("#chips");
   if (ch) ch.innerHTML = players.map((p) => `<span class="chip">${esc(p.name)}</span>`).join("");
   animateBoard($("#board"), players, 10, me?.player_id);
