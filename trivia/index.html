@@ -21,7 +21,7 @@ const params = new URLSearchParams(location.search);
 let code = (params.get("g") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
 let me = null, game = null, players = [], cur = "", seenRound = 0, localStart = 0, stop = null;
 let answers = {}; // "round-step" -> choice, kept for this device
-const akey = (st) => game.round + "-" + st;
+const akey = (st) => (me?.player_id || "") + "|" + game.round + "|" + (game.started_at || "") + "|" + st; // one player, one movie start: old answers never match
 const partNow = () => { for (let st = 1; st <= 3; st++) if (answers[akey(st)] == null) return st; return 4; };
 
 const meRow = () => players.find((p) => p.id === me?.player_id);
@@ -129,6 +129,7 @@ async function join(e) {
     }
     me = { player_id: r.player_id, token: r.token, game_id: r.game_id, name };
     store.set("trivia-" + code, me);
+    answers = {}; store.set("trivia-ans-" + code, answers);
     status.textContent = name;
     render();
   } catch (ex) { err.textContent = "Couldn't reach the game. Check your connection."; btn.disabled = false; }
