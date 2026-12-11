@@ -7,13 +7,13 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="trivia.css?v=3">
+<link rel="stylesheet" href="trivia.css?v=4">
 </head>
 <body>
 <header class="top"><div class="brand mq">Now Showing: Name That Movie</div><div class="pill" id="status">Host</div></header>
 <main id="main"><div class="marquee"><div class="quote">Rolling the film…</div></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="common.js?v=3"></script>
+<script src="common.js?v=4"></script>
 <script>
 {
 // Built-in quotes. None says the movie's name; options = movies, actors = who says it (answer first in "actors" is shuffled below).
@@ -42,6 +42,7 @@ function bankQuestions(n) {
   });
 }
 const main = $("#main"), status = $("#status");
+if (/[?&]reset\b/.test(location.search)) { store.del("trivia-host-game"); history.replaceState(null, "", location.pathname); }
 let pin = store.get("trivia-host-pin"), gameId = store.get("trivia-host-game");
 let game = null, players = [], cur = "", busy = false, msg = "", seenRound = 0, localStart = 0, autoRevealed = 0, stop = null;
 
@@ -118,7 +119,11 @@ function bind() {
 
 function render() {
   const k = viewKey();
-  if (k !== cur) { cur = k; main.innerHTML = build(); bind(); }
+  if (k !== cur) {
+    try { main.innerHTML = build(); cur = k; }
+    catch (e) { cur = k; main.innerHTML = marquee(`<h1 class="big">This game can't continue</h1><p class="fact">It was made with an older version of the game.</p><div class="row"><button class="btn" id="newGame">Start a new game</button></div>`); }
+    bind();
+  }
   const ch = $("#chips");
   if (ch) ch.innerHTML = players.map((p) => `<span class="chip">${esc(p.name)}</span>`).join("") || `<span class="note">No one has joined yet.</span>`;
   const c = $("#count");
