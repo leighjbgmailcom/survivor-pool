@@ -103,7 +103,7 @@ function build() {
     case "final":
       return marquee(`<div class="kick">That's a wrap</div><h1 class="big">And the winner is… ${esc(ranked(players)[0]?.name || "nobody")}</h1>`) +
         podiumHTML(players) + `<div class="card"><h2>Final standings</h2><div id="board"></div>
-        <div class="row"><button class="btn" id="again">Play again with the same players</button><button class="btn ghost" id="newGame">New game, new code</button></div></div>`;
+        <div class="row"><button class="btn" id="again" ${busy ? "disabled" : ""}>Play again with the same players</button><button class="btn ghost" id="newGame" ${busy ? "disabled" : ""}>New game, new code</button></div>${msg ? `<p class="note">${esc(msg)}</p>` : ""}</div>`;
   }
   return marquee(`<div class="quote">Intermission…</div>`);
 }
@@ -115,7 +115,7 @@ function bind() {
   on("gen", () => generate(false));
   $("#mode")?.addEventListener("change", (e) => store.set("trivia-mode", e.target.value));
   $("#voice")?.addEventListener("change", (e) => { store.set("trivia-voice", e.target.value); speak("Here's looking at you, kid."); });
-  on("tryVoice", () => speak("Here's looking at you, kid.")); on("bank", () => generate(true)); on("again", () => generate(false));
+  on("tryVoice", () => speak("Here's looking at you, kid.")); on("bank", () => generate(true)); on("again", () => act("trivia_play_again", {}));
   on("sheet", () => window.open("answers.html", "trivia-answers", "popup=yes,width=780,height=960"));
   $("#showChoices")?.addEventListener("change", (e) => { store.set("trivia-show-choices", e.target.checked); });
   on("start", () => act("trivia_start_question", { p_round: 1, p_step: 1 }));
@@ -237,7 +237,7 @@ async function generate(useBank) {
       const res = await fetch(TRIVIA.url + "/functions/v1/trivia-questions", {
         method: "POST",
         headers: { "Content-Type": "application/json", apikey: TRIVIA.key, Authorization: "Bearer " + TRIVIA.key },
-        body: JSON.stringify({ pin, game: gameId, theme, rounds: 5, mode: $("#mode")?.value || "quote" }),
+        body: JSON.stringify({ pin, game: gameId, theme, rounds: 5, mode: $("#mode")?.value || store.get("trivia-mode") || "quote" }),
       });
       const r = await res.json().catch(() => ({}));
       if (r.ok) done = true;
