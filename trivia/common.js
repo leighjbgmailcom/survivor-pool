@@ -50,6 +50,44 @@ function podiumHTML(players) {
   return `<div class="podium">${t.map((p, i) => `<div class="p${i + 1}"><span>${i + 1}</span>${esc(p.name)}<br>${p.score}</div>`).join("")}</div>`;
 }
 
+// Leaderboard with motion: rows start where they stood before this movie, each right answer's points and the
+// bonus pop up, scores count up, then rows slide to their new places. Redrawn only when the scores change.
+function animateBoard(el, players, limit, meId) {
+  if (!el) return;
+  const sig = players.map((p) => p.id + ":" + p.score).sort().join("|") + "|" + limit;
+  if (el.dataset.sig === sig) return;
+  el.dataset.sig = sig;
+  const now = ranked(players).slice(0, limit);
+  if (!now.length) { el.innerHTML = `<p class="note">No players yet.</p>`; return; }
+  const was = (p) => (p.prev_score ?? p.score);
+  const before = [...players].sort((a, b) => was(b) - was(a) || a.name.localeCompare(b.name));
+  const oldIdx = new Map(before.map((p, i) => [p.id, i]));
+  el.innerHTML = `<ol class="board anim pre">${now.map((p) => {
+    const parts = (p.last_parts || []).map((n, k) => (n > 0 ? `<i class="gain" title="${PART_SHORT[k]}">+${n}</i>` : "")).join("");
+    const bonus = p.last_bonus ? `<i class="gain bonus">+${p.last_bonus} bonus</i>` : "";
+    return `<li data-id="${esc(p.id)}" class="${p.id === meId ? "me" : ""}"><span class="n">${esc(p.name)}</span><span class="g">${parts}${bonus}</span><span class="s" data-from="${was(p)}" data-to="${p.score}">${was(p)}</span></li>`;
+  }).join("")}</ol>`;
+  const list = el.firstElementChild, rows = [...list.children];
+  const done = () => { list.classList.remove("pre"); rows.forEach((r) => { r.classList.add("show"); r.style.transform = ""; const s = r.querySelector(".s"); s.textContent = s.dataset.to; }); };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return done();
+  const h = rows[0].getBoundingClientRect().height + 8;
+  rows.forEach((r, i) => { const o = Math.min(oldIdx.get(r.dataset.id) ?? i, rows.length - 1); r.style.transform = `translateY(${(o - i) * h}px)`; });
+  setTimeout(() => {
+    rows.forEach((r) => r.classList.add("show"));
+    const t0 = performance.now();
+    const tick = (t) => {
+      const k = Math.min(1, (t - t0) / 1400), e = 1 - Math.pow(1 - k, 3);
+      rows.forEach((r) => { const s = r.querySelector(".s"); s.textContent = Math.round(+s.dataset.from + (+s.dataset.to - +s.dataset.from) * e); });
+      if (k < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }, 500);
+  setTimeout(() => {
+    list.classList.remove("pre");
+    rows.forEach((r) => { r.style.transition = "transform .9s cubic-bezier(.2,.8,.2,1)"; r.style.transform = ""; });
+  }, 2600);
+}
+
 // Keeps the game row and its players fresh: live updates, plus a light poll as a safety net.
 function watchGame(gameId, onGame, onPlayers) {
   let stopped = false;
@@ -58,7 +96,7 @@ function watchGame(gameId, onGame, onPlayers) {
     if (data && !stopped) onGame(data);
   };
   const loadPlayers = async () => {
-    const { data } = await sb.from("trivia_players").select("id,name,score,last_gain,round_gain,answered_round,answered_step").eq("game_id", gameId);
+    const { data } = await sb.from("trivia_players").select("id,name,score,last_gain,round_gain,answered_round,answered_step,last_parts,last_bonus,prev_score").eq("game_id", gameId);
     if (data && !stopped) onPlayers(data);
   };
   const ch = sb.channel("trivia-" + gameId)

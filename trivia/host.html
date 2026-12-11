@@ -7,13 +7,13 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="trivia.css?v=5">
+<link rel="stylesheet" href="trivia.css?v=6">
 </head>
 <body>
 <header class="top"><div class="brand mq">Now Showing: Name That Movie</div><div class="pill" id="status">Host</div></header>
 <main id="main"><div class="marquee"><div class="quote">Rolling the film…</div></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="common.js?v=5"></script>
+<script src="common.js?v=6"></script>
 <script>
 {
 // Built-in quotes. None says the movie's name; options = movies, actors = who says it (answer first in "actors" is shuffled below).
@@ -127,7 +127,7 @@ function render() {
   const c = $("#count");
   if (c && game) c.textContent = game.phase === "question" ? `${answeredCount()} of ${players.length} done` : `${players.length} player${players.length === 1 ? "" : "s"} joined`;
   const b = $("#board");
-  if (b) b.innerHTML = boardHTML(players, game?.phase === "final" ? 60 : 15);
+  if (b) animateBoard(b, players, game?.phase === "final" ? 60 : 15);
   tick();
 }
 

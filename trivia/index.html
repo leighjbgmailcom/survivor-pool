@@ -7,13 +7,13 @@
 <meta name="description" content="Join the movie quote trivia game: pick a username, then guess which movie each famous line is from.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="trivia.css?v=5">
+<link rel="stylesheet" href="trivia.css?v=6">
 </head>
 <body>
 <header class="top"><div class="brand mq">Now Showing: Name That Movie</div><div class="pill" id="status">Connecting…</div></header>
 <main id="main"><div class="marquee"><div class="quote">Rolling the film…</div></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="common.js?v=5"></script>
+<script src="common.js?v=6"></script>
 <script>
 {
 const main = $("#main"), status = $("#status");
@@ -35,6 +35,7 @@ function viewKey() {
   const ph = game.phase;
   if (ph === "question") return `q-${game.round}-${partNow()}`;
   if (ph === "reveal") return `reveal-${game.round}-${meRow()?.last_gain ?? "x"}`;
+  if (ph === "board") { const rk = ranked(players), pos = rk.findIndex((p) => p.id === me.player_id); return `board-${game.round}-${pos}-${rk[pos]?.score}`; }
   return `${ph}-${game.round}`;
 }
 
@@ -60,15 +61,17 @@ function build() {
     }
     case "reveal": {
       const r = meRow(), right = (q.answers || []).filter((a, n) => answers[akey(n + 1)] === a).length;
+      const pts = (r && r.last_parts) || [0, 0, 0];
       const line = (n, label, extra = "") => { const mine = answers[akey(n + 1)], ok = mine === q.answers[n];
-        return `<div class="${ok ? "ok" : "no"}"><span>${ok ? "✓" : "✗"} ${label}</span><b>${esc(q.parts[n][q.answers[n]])}${extra}</b>${!ok && mine != null ? `<small>you said ${esc(q.parts[n][mine])}</small>` : ""}</div>`; };
+        return `<div class="${ok ? "ok" : "no"}"><span>${ok ? "✓" : "✗"} ${label}</span><b>${esc(q.parts[n][q.answers[n]])}${extra}</b>${ok && pts[n] ? `<i class="pts">+${pts[n]}</i>` : ""}${!ok && mine != null ? `<small>you said ${esc(q.parts[n][mine])}</small>` : ""}</div>`; };
+      const bonus = r && r.last_bonus ? `<div><span>${right === 3 ? "All three right" : "Two right"}</span><i class="pts bonus">+${r.last_bonus} bonus</i></div>` : "";
       return marquee(`<div class="kick">Movie ${game.round}</div><h1 class="big">${right === 3 ? "All three!" : right ? `${right} of 3 right` : "None this time"}</h1>
         <p class="fact">${r && r.last_gain ? `You earned ${r.last_gain} points${right >= 2 ? " (bonus included)" : ""}.` : "No points this round."}</p>
-        <div class="answers">${line(0, "The movie")}${line(1, "Who said it", q.who ? ` <em>as ${esc(q.who)}</em>` : "")}${line(2, "The year")}</div>${game.fact ? `<p class="fact">${esc(game.fact)}</p>` : ""}`);
+        <div class="answers">${line(0, "The movie")}${line(1, "Who said it", q.who ? ` <em>as ${esc(q.who)}</em>` : "")}${line(2, "The year")}${bonus}</div>${game.fact ? `<p class="fact">${esc(game.fact)}</p>` : ""}`);
     }
     case "board": {
       const rk = ranked(players), pos = rk.findIndex((p) => p.id === me.player_id);
-      return `<div class="card"><h2>${pos >= 0 ? `You're #${pos + 1} with ${rk[pos].score} points` : "Leaderboard"}</h2>${boardHTML(players, 10, me.player_id)}</div>`;
+      return `<div class="card"><h2>${pos >= 0 ? `You're #${pos + 1} with ${rk[pos].score} points` : "Leaderboard"}</h2><div id="board"></div></div>`;
     }
     case "final": {
       const rk = ranked(players), pos = rk.findIndex((p) => p.id === me.player_id);
@@ -95,6 +98,7 @@ function render() {
   if (k !== cur) { cur = k; main.innerHTML = build(); bind(); }
   const ch = $("#chips");
   if (ch) ch.innerHTML = players.map((p) => `<span class="chip">${esc(p.name)}</span>`).join("");
+  animateBoard($("#board"), players, 10, me?.player_id);
   tick();
 }
 function tick() {
