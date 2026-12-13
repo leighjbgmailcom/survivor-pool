@@ -7,13 +7,13 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="trivia.css?v=11">
+<link rel="stylesheet" href="trivia.css?v=12">
 </head>
 <body>
 <header class="top"><div class="brand mq">Now Showing: Name That Movie</div><div class="pill" id="status">Host</div></header>
 <main id="main"><div class="marquee"><div class="quote">Rolling the film…</div></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="common.js?v=11"></script>
+<script src="common.js?v=12"></script>
 <script>
 {
 // Built-in quotes. None says the movie's name; options = movies, actors = who says it (answer first in "actors" is shuffled below).
@@ -50,13 +50,58 @@ const marquee = (inner) => `<div class="marquee">${inner}</div>`;
 const remaining = () => Math.max(0, TRIVIA.dur - (Date.now() - localStart) / 1000);
 const joinLink = () => new URL("./?g=" + (game?.code || ""), location.href).href;
 const answeredCount = () => players.filter((p) => p.answered_round === game.round && p.answered_step >= 3).length;
+// The host can play too, from this page: they join as a normal player and answer here.
+let hostMe = null, hostAns = {}, hostSending = Promise.resolve(), hostErr = "";
+const hkey = (st) => (hostMe?.player_id || "") + "|" + game.round + "|" + (game.started_at || "") + "|" + st;
+const hostPart = () => { if (!hostMe) return 0; for (let st = 1; st <= 3; st++) if (hostAns[hkey(st)] == null) return st; return 4; };
+function loadHostPlayer() {
+  hostMe = null; hostAns = {};
+  if (!game) return;
+  const saved = store.get("trivia-" + game.code);
+  if (saved && saved.game_id === game.id) { hostMe = saved; hostAns = store.get("trivia-ans-" + game.code) || {}; }
+}
+async function hostJoin() {
+  const name = ($("#hostName")?.value || "").trim().slice(0, 20);
+  if (!name) { hostErr = "Type the name you want on the leaderboard."; cur = ""; return render(); }
+  hostErr = "";
+  try {
+    const r = await rpc("trivia_join", { p_code: game.code, p_name: name });
+    if (r.error) hostErr = { name_taken: "Someone already has that name. Try another.", full: "This game is full.", bad_name: "Use 1 to 20 characters." }[r.error] || "Couldn't join.";
+    else { hostMe = { player_id: r.player_id, token: r.token, game_id: r.game_id, name }; hostAns = {}; store.set("trivia-" + game.code, hostMe); store.set("trivia-ans-" + game.code, hostAns); store.set("trivia-host-name", name); }
+  } catch { hostErr = "Couldn't reach the game. Check your connection."; }
+  cur = ""; render();
+}
+function hostStop() {
+  if (game) { store.del("trivia-" + game.code); store.del("trivia-ans-" + game.code); }
+  hostMe = null; hostAns = {}; cur = ""; render();
+}
+function hostAnswer(i) {
+  const st = hostPart();
+  if (!hostMe || !game || game.phase !== "question" || st > 3 || remaining() <= 0) return;
+  const round = game.round, k = hkey(st);
+  hostAns[k] = i; store.set("trivia-ans-" + game.code, hostAns); render();
+  hostSending = hostSending.then(async () => {
+    try {
+      const r = await rpc("trivia_answer", { p_player: hostMe.player_id, p_token: hostMe.token, p_round: round, p_step: st, p_choice: i });
+      if (r.error === "not_player") { hostStop(); return; }
+      if (r.error && r.error !== "too_late" && r.error !== "closed") throw new Error(r.error);
+    } catch { delete hostAns[k]; store.set("trivia-ans-" + game.code, hostAns); render(); const e = $("#hostErr"); if (e) e.textContent = "That answer didn't send. Tap again."; }
+  });
+}
+// Your own answers, under the clue. Your picks aren't highlighted, so the team watching your screen can't copy them.
+function hostPlayHTML(q) {
+  if (!hostMe) return "";
+  const st = hostPart();
+  if (st > 3) return `<div class="card hostplay"><h2>${esc(hostMe.name)}: all three locked in ✓</h2></div>`;
+  return `<div class="card hostplay"><h2>${esc(hostMe.name)} · ${st} of 3 · ${partLabel(st - 1, q.kind)}</h2>${optsHTML(q, { list: q.parts[st - 1] })}<p class="err" id="hostErr"></p></div>`;
+}
 const nextLabel = (st) => ["", "Who said it?", "What year?"][st] || "";
 
 function viewKey() {
   if (!pin) return "pin";
   if (!gameId) return "nogame-" + busy;
   if (!game) return "loading";
-  return `${game.phase}-${game.round}-${game.step}-${game.ready}-${busy}`;
+  return `${game.phase}-${game.round}-${game.step}-${game.ready}-${busy}-${hostMe ? "p" + hostPart() : "x"}-${hostErr}`;
 }
 
 function build() {
@@ -84,10 +129,13 @@ function build() {
         <p class="note">${esc(msg || (game.ready ? `${total} questions ready (${game.src === "saved questions" ? "from the saved library" : game.src === "saved + Claude" ? "some saved, some new from Claude" : game.src || "saved"}). Players can't see the answers.` : "No questions yet."))}</p></div>
         <div class="card"><h2>2. Start the show</h2><p class="note">Each movie: players answer the movie, who said it and the year back to back, all within ${TRIVIA.dur} seconds. ${BONUS_NOTE} Share your screen in Teams with “Include sound” so everyone hears the line.</p>
         <label class="check"><input type="checkbox" id="showChoices" ${store.get("trivia-show-choices") ? "checked" : ""}> Show the answer choices on this screen too (players always see them on their phones)</label>
+        <div class="hostjoin">${hostMe ? `<p class="fact">You're playing as <b>${esc(hostMe.name)}</b>. Your choices show here during each movie. <button class="link-btn" id="hostStop">Stop playing</button></p>`
+          : `<p class="fact">Want to play too? Join from this screen, no phone needed.</p><div class="row tight"><input id="hostName" maxlength="20" placeholder="Your name on the leaderboard" value="${esc(store.get("trivia-host-name") || "")}"><button class="btn ghost" id="hostJoin" type="button">Play too</button></div><p class="err">${esc(hostErr)}</p>`}</div>
         <div class="row"><button class="btn" id="start" ${game.ready && !busy ? "" : "disabled"}>Start round 1</button><button class="btn ghost" id="newGame">New game, new code</button></div></div>`;
     case "question":
       return marquee(`<div class="kick">Movie ${game.round} of ${total} · join code ${esc(game.code)}</div>${clueHTML(q)}<div class="bar"><i id="bar"></i></div>`) +
         (store.get("trivia-show-choices") ? `<div class="parts">${q.parts.map((list, n) => `<div class="part"><h3>${n + 1}. ${partLabel(n, q.kind)}</h3><ol>${list.map((o, i) => `<li><b>${LETTERS[i]}</b> ${esc(o)}</li>`).join("")}</ol></div>`).join("")}</div>` : `<p class="fact" style="text-align:center">Answer on your phone: the movie, ${q.kind && q.kind !== "quote" ? "the star" : "who said it"} and the year.</p>`) +
+        hostPlayHTML(q) +
         `<div class="row"><span class="timer" id="timer"></span><span class="pill" id="count"></span>${q.kind === "emoji" ? "" : `<button class="btn ghost" id="say">Read it again</button>`}<button class="btn" id="reveal" ${busy ? "disabled" : ""}>Reveal answers</button><button class="btn ghost" id="sheet" type="button">Answer sheet ↗</button><button class="btn ghost" id="endGame">End game</button></div>`;
     case "reveal": {
       const [a1, a2, a3] = q.answers;
@@ -118,6 +166,9 @@ function bind() {
   on("tryVoice", () => speak("Here's looking at you, kid.")); on("bank", () => generate(true)); on("again", () => act("trivia_play_again", {}));
   on("sheet", () => window.open("answers.html", "trivia-answers", "popup=yes,width=780,height=960"));
   $("#showChoices")?.addEventListener("change", (e) => { store.set("trivia-show-choices", e.target.checked); });
+  on("hostJoin", hostJoin); on("hostStop", hostStop);
+  $("#hostName")?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); hostJoin(); } });
+  document.querySelectorAll(".hostplay .opt").forEach((b) => b.addEventListener("click", () => hostAnswer(+b.dataset.i)));
   on("start", () => act("trivia_start_question", { p_round: 1, p_step: 1 }));
   on("say", () => game.q.kind !== "emoji" && speak(game.q.quote));
   on("endGame", (e) => {
@@ -144,7 +195,7 @@ function render() {
   const c = $("#count");
   if (c && game) c.textContent = game.phase === "question" ? `${answeredCount()} of ${players.length} done` : `${players.length} player${players.length === 1 ? "" : "s"} joined`;
   const b = $("#board");
-  if (b) animateBoard(b, players, game?.phase === "final" ? 60 : 15);
+  if (b) animateBoard(b, players, game?.phase === "final" ? 60 : 15, hostMe?.player_id);
   tick();
 }
 
@@ -266,7 +317,9 @@ function onGame(g) {
     if (fresh && g.q.kind !== "emoji") speak(g.q.quote);
   }
   if (g.phase !== "question") { seenRound = 0; autoRevealed = 0; }
-  game = g; render();
+  const changed = !game || game.id !== g.id;
+  game = g; if (changed) loadHostPlayer();
+  render();
 }
 
 async function boot() {
