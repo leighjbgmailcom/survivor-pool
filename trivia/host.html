@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="trivia.css?v=12">
+<link rel="stylesheet" href="trivia.css?v=13">
 </head>
 <body>
 <header class="top"><div class="brand mq">Now Showing: Name That Movie</div><div class="pill" id="status">Host</div></header>
@@ -89,6 +89,17 @@ function hostAnswer(i) {
   });
 }
 // Your own answers, under the clue. Your picks aren't highlighted, so the team watching your screen can't copy them.
+// After the reveal: the host's own result, the same as a player sees on their phone.
+function hostResultHTML(q) {
+  if (!hostMe) return "";
+  const r = players.find((p) => p.id === hostMe.player_id), pts = (r && r.last_parts) || [0, 0, 0];
+  const mine = [1, 2, 3].map((st) => hostAns[hkey(st)]), right = q.answers.filter((a, n) => mine[n] === a).length;
+  const line = (n, label) => { const ok = mine[n] === q.answers[n];
+    return `<div class="${ok ? "ok" : "no"}"><span>${ok ? "✓" : "✗"} ${label}</span><b>${mine[n] == null ? "no answer" : esc(q.parts[n][mine[n]])}</b>${ok && pts[n] ? `<i class="pts">+${pts[n]}</i>` : ""}</div>`; };
+  const bonus = r && r.last_bonus ? `<div><span>${right === 3 ? "All three right" : "Two right"}</span><i class="pts bonus">+${r.last_bonus} bonus</i></div>` : "";
+  return `<div class="card hostplay"><h2>${esc(hostMe.name)}: ${r && r.last_gain ? `+${r.last_gain} points` : "no points this time"}</h2>
+    <div class="answers">${line(0, "The movie")}${line(1, whoLabel(q.kind))}${line(2, "The year")}${bonus}</div></div>`;
+}
 function hostPlayHTML(q) {
   if (!hostMe) return "";
   const st = hostPart();
@@ -101,7 +112,7 @@ function viewKey() {
   if (!pin) return "pin";
   if (!gameId) return "nogame-" + busy;
   if (!game) return "loading";
-  return `${game.phase}-${game.round}-${game.step}-${game.ready}-${busy}-${hostMe ? "p" + hostPart() : "x"}-${hostErr}`;
+  return `${game.phase}-${game.round}-${game.step}-${game.ready}-${busy}-${hostMe ? "p" + hostPart() + "g" + (players.find((p) => p.id === hostMe.player_id)?.last_gain ?? "x") : "x"}-${hostErr}`;
 }
 
 function build() {
@@ -143,6 +154,7 @@ function build() {
         <div class="answers"><div><span>The movie</span><b>${esc(q.parts[0][a1])}</b></div>
         <div><span>${whoLabel(q.kind)}</span><b>${esc(q.parts[1][a2])}${q.who ? ` <em>as ${esc(q.who)}</em>` : ""}</b></div>
         <div><span>The year</span><b>${esc(q.parts[2][a3])}</b></div></div>${game.fact ? `<div class="fact">${esc(game.fact)}</div>` : ""}`) +
+        hostResultHTML(q) +
         `<div class="row"><span class="pill">${players.filter((p) => p.last_gain > 0).length} of ${players.length} scored</span><button class="btn" id="toBoard" ${busy ? "disabled" : ""}>Show leaderboard</button><button class="btn ghost" id="endGame">End game</button></div>`;
     }
     case "board":
