@@ -69,6 +69,8 @@ Deno.serve(async (req) => {
   const themeLine = theme
     ? ` Theme requested by the host: "${theme}". Every movie must clearly fit it: movies set in or about that world (its sport, jobs, places, everyday moments) or characters who do that. A player should be able to see why each movie fits the theme. If there aren't enough real matches, use the closest movies that genuinely relate, never unrelated ones.`
     : " Mix decades and genres, mostly crowd-pleasers.";
+  // A theme that names a person ("Adam Sandler") would make the actor part the same easy answer every time.
+  const personLine = theme ? ` If the theme names a person (an actor, director or character), the actor part must NOT be that person: for quotes, use lines said by OTHER characters in those movies, played by co-stars; for other clue kinds, make "actor" a well-known co-star. Don't use the theme person as a wrong choice either.` : "";
   const CLUES: Record<string, string> = {
     quote: `"kind": "quote". "clue": a famous line spoken in the movie. It must NOT contain the movie's title or most of its words (for example, "I am Iron Man" is not allowed for Iron Man). Use only short, famous catchphrases that are widely quoted, 15 words or fewer, and only ones you are certain come from that movie and that character. Only lines clearly said by one character. No song lyrics. "actor" = the actor who says the line; "who" = that character.`,
     poster: `"kind": "poster". "clue": describe the movie's best-known poster in your own words, in one or two sentences (under 30 words): what is pictured, the setting, colours and poses. Don't name the movie, any actor or character, and don't quote any text from the poster. "actor" = the movie's lead actor; "who" = their character.`,
@@ -79,7 +81,7 @@ Deno.serve(async (req) => {
     ? `Mix the clue types: spread the questions across these kinds, about equally:\n${Object.values(CLUES).map((c) => "  * " + c).join("\n")}`
     : CLUES[mode];
   const promptFor = (n: number, avoid: string[]) => `You write questions for a friendly workplace movie trivia game played on a video call.
-Write ${n} questions. Each one shows a clue about a well-known movie. Players answer three things: which movie, which actor (see below), and what year the movie came out.${themeLine}
+Write ${n} questions. Each one shows a clue about a well-known movie. Players answer three things: which movie, which actor (see below), and what year the movie came out.${themeLine}${personLine}
 Clue: ${clueRule}
 Rules:
 - Pick movies most people at work would know. Favour movies you know well; a well-known pick is better than a wrong clue.
@@ -114,6 +116,12 @@ Reply only by calling the save_questions tool, once, with all of them. Don't wri
   });
   const themeKey = `v2:${mode === "quote" ? "" : mode + ":"}` + (theme.toLowerCase().replace(/\s+/g, " ").trim() || "general"); // v2: questions saved after the answer-checking fix
 
+  // No question whose actor answer is the person the theme is about.
+  const themeSq = squash(theme);
+  const isThemePerson = (q: { actors: string[]; actorAnswer: number }) => themeSq.length >= 5 && (q.actors || []).some((x) => {
+    const a = squash(x || ""); return a.length >= 5 && (themeSq.includes(a) || a.includes(themeSq));
+  }); // the theme's person as the answer or as one of the choices
+
   // Replacing one question: the game must still be in the lobby; avoid every movie already in it.
   let current: ReturnType<typeof tidy>[] = [];
   if (replaceAt >= 0) {
@@ -145,8 +153,13 @@ Reply only by calling the save_questions tool, once, with all of them. Don't wri
   const fresh = library.filter((r) => !recentSet.has(r.movie.toLowerCase()));
   const leastUse = fresh.length ? fresh[0].times_used : 0;
   const pool = [...fresh.filter((r) => r.times_used === leastUse).sort(() => Math.random() - 0.5), ...fresh.filter((r) => r.times_used !== leastUse)];
-  const picked = pool.slice(0, rounds);
-  const out: ReturnType<typeof tidy>[] = picked.map((r) => ({ ...r.question, ...makeYears(Number(r.question.year)) }));
+  const out: ReturnType<typeof tidy>[] = [];
+  const picked: Saved[] = [];
+  for (const r of pool) {
+    if (picked.length >= rounds) break;
+    if (isThemePerson(r.question)) continue; // the theme's own person is never the actor answer
+    picked.push(r); out.push({ ...r.question, ...makeYears(Number(r.question.year)) });
+  }
 
   // 2. Ask Claude only for what's still needed; keep every good extra in the library for next time.
   let lastProblem = "", fromClaude = 0;
@@ -188,12 +201,14 @@ Reply only by calling the save_questions tool, once, with all of them. Don't wri
     const built = (qs as unknown as Raw[]).map((x) => (x && "movie" in x ? build(x) : (x as unknown as Q))).filter((x): x is Q => !!x)
       .filter((q) => { const k = clueKey(q.quote); if (seenQuotes.has(k)) return false; seenQuotes.add(k); return true; });
     const good = built.filter(valid), dropped = qs.length - good.length;
-    if (dropped) console.log(`dropped ${dropped} of ${qs.length} (title in the line or missing details)`);
+    if (dropped) console.log(`dropped ${dropped} of ${qs.length} (built ${built.length}; title in the line or missing details)`, JSON.stringify(qs[0]).slice(0, 400));
     for (const q of good) {
       const t = tidy(q), title = t.options[t.answer].toLowerCase();
       if (newOnes.some((o) => o.options[o.answer].toLowerCase() === title) || known.some((k) => k.toLowerCase() === title)) continue;
+      const personFull = isThemePerson(t);
+      if (personFull) continue; // not saved either: it would never be used for this theme
       newOnes.push(t);
-      if (out.length < rounds && !out.some((o) => o.options[o.answer].toLowerCase() === title) && !recentSet.has(title)) { out.push(t); fromClaude++; }
+      if (out.length < rounds && !personFull && !out.some((o) => o.options[o.answer].toLowerCase() === title) && !recentSet.has(title)) { out.push(t); fromClaude++; }
     }
     if (out.length < rounds) lastProblem = `only ${out.length} of ${rounds} questions passed the checks`;
   }
@@ -201,7 +216,7 @@ Reply only by calling the save_questions tool, once, with all of them. Don't wri
   if (out.length < rounds) {
     for (const r of library) {
       if (out.length >= rounds) break;
-      if (picked.includes(r) || out.some((o) => o.options[o.answer].toLowerCase() === r.movie.toLowerCase()) || inGame.some((t) => t.toLowerCase() === r.movie.toLowerCase())) continue;
+      if (isThemePerson(r.question) || picked.includes(r) || out.some((o) => o.options[o.answer].toLowerCase() === r.movie.toLowerCase()) || inGame.some((t) => t.toLowerCase() === r.movie.toLowerCase())) continue;
       picked.push(r); out.splice(picked.length - 1, 0, { ...r.question, ...makeYears(Number(r.question.year)) });
     }
   }
