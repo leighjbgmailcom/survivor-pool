@@ -204,6 +204,7 @@ Reply only by calling the save_questions tool, once, with all of them. Don't wri
       const kind = ["quote", "poster", "emoji", "scene"].includes(String(raw.kind)) ? String(raw.kind) : "quote";
       if (mode !== "mix" && kind !== mode) return null;
       if (kind === "emoji" && /[A-Za-z0-9]/.test(raw.quote || "")) return null;
+      if (/no wait|wrong (monster|movie)|actually:|try this:/i.test(raw.quote || "")) return null; // Claude second-guessing itself inside the clue
       if (!(kind === "emoji" ? (raw.quote || "").trim().length >= 2 : real(raw.quote)) || !real(raw.movie) || !real(raw.actor) || !Array.isArray(raw.wrongMovies) || !Array.isArray(raw.wrongActors)) return null;
       if (!raw.wrongMovies.every(real) || !raw.wrongActors.every(real)) return null;
       const options = [raw.movie!, ...raw.wrongMovies.slice(0, 3)].map((t) => t.trim()).sort(() => Math.random() - 0.5);
