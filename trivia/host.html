@@ -7,13 +7,13 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="trivia.css?v=13">
+<link rel="stylesheet" href="trivia.css?v=14">
 </head>
 <body>
 <header class="top"><div class="brand mq">Now Showing: Name That Movie</div><div class="pill" id="status">Host</div></header>
 <main id="main"><div class="marquee"><div class="quote">Rolling the film…</div></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="common.js?v=12"></script>
+<script src="common.js?v=14"></script>
 <script>
 {
 // Built-in quotes. None says the movie's name; options = movies, actors = who says it (answer first in "actors" is shuffled below).
@@ -120,7 +120,8 @@ function build() {
     <form id="pinForm"><div class="field"><label for="pin">Host PIN</label><input id="pin" type="password" autocomplete="current-password" required></div>
     <div class="row"><button class="btn">Continue</button></div><p class="err" id="err">${esc(msg)}</p></form>`);
   if (!gameId) return marquee(`<h1 class="big">Ready for a show?</h1><p class="fact">Start a game to get a join code for your team.</p>
-    <div class="row"><button class="btn" id="newGame" ${busy ? "disabled" : ""}>Start a new game</button></div><p class="err">${esc(msg)}</p>`);
+    <div class="row"><button class="btn" id="newGame" ${busy ? "disabled" : ""}>Start a new game</button></div><p class="err">${esc(msg)}</p>
+    <p class="note">Playing through the day instead? <a href="tourney-host.html">Set up a tournament day ↗</a>: a new set of movies every hour, played whenever people have a minute.</p>`);
   if (!game) return marquee(`<div class="quote">Loading your game…</div><div class="row"><button class="btn ghost" id="newGame">Start a new game instead</button></div>`);
   const q = game.q, total = game.total_rounds;
   switch (game.phase) {

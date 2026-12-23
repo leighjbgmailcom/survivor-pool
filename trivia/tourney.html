@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Name That Movie · Tournament</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Limelight&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="trivia.css?v=14">
+</head>
+<body>
+<header class="top"><div class="brand mq">Name That Movie: Tournament</div><div class="pill" id="status">Connecting…</div></header>
+<main id="main"><div class="marquee"><div class="quote">Rolling the film…</div></div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="common.js?v=14"></script>
+<script>
+{
+// Tournament day: one set of movies each hour, played whenever you like within the hour.
+// Your score shows as soon as you finish; standings and the answers post when the hour ends.
+const main = $("#main"), statusEl = $("#status");
+const params = new URLSearchParams(location.search);
+let code = (params.get("t") || store.get("tt-last") || "").toUpperCase().trim();
+let me = code ? store.get("tt-" + code) : null;
+let S = null, off = 0, cur = "", msg = "", busy = false, sending = Promise.resolve();
+let picks = store.get("tt-picks-" + code) || {};      // what I tapped: round|movie|step → choice
+let doneShown = 0;                                      // movie whose result card is up
+const marquee = (inner) => `<div class="marquee">${inner}</div>`;
+const now = () => Date.now() + off;
+const at = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const modeName = (m) => (MODES.find((x) => x[0] === m) || ["", m])[1];
+const roundStart = (n) => Date.parse(S.first_at) + (n - 1) * S.round_minutes * 60000;
+const until = (ms) => { const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return h ? `${h} h ${m} min` : m ? `${m} min` : `${s % 60} s`; };
+const pkey = (r, m, st) => `${r}|${m}|${st}`;
+
+async function load() {
+  if (!code) return render();
+  try {
+    const t0 = Date.now();
+    S = await rpc("tt_state", { p_code: code, p_player: me?.player_id || null, p_token: me?.token || null });
+    off = Date.parse(S.now) - (t0 + Date.now()) / 2;
+    if (S.error) { msg = S.error === "no_tourney" ? "No tournament with that code." : "Something went wrong."; S = null; store.del("tt-last"); code = ""; }
+    else { store.set("tt-last", code); if (me && !S.me) { store.del("tt-" + code); me = null; } }
+    statusEl.textContent = S ? `${S.players} playing` : "Not joined";
+  } catch { statusEl.textContent = "Reconnecting…"; }
+  render();
+}
+
+function viewKey() {
+  if (!S) return "code-" + msg;
+  if (!me) return `join-${S.current}-${msg}-${busy}`;
+  const r = S.round, a = r?.active;
+  return [S.current, S.closed, r?.next, a ? `${a.movie}-${myStep(a)}` : "-", doneShown, (r?.mine || []).map((m) => m.right.join("")).join("."),
+    r?.my_points, S.board.map((p) => p.id + p.score).join(), msg, busy].join("~");
+}
+const myStep = (a) => { let st = 1; while (st <= 3 && picks[pkey(S.round.no, a.movie, st)] != null) st++; return Math.max(st, (a.answered || 0) + 1); };
+
+function schedule() {
+  return `<ol class="sched">${S.schedule.map((r) => {
+    const st = roundStart(r.round), state = S.current > r.round ? "done" : S.current === r.round ? "now" : "";
+    return `<li class="${state}"><b>${at(new Date(st))}</b> <span>Hour ${r.round}: ${esc(modeName(r.mode))}${r.theme ? ` · ${esc(r.theme)}` : ""}</span>${state === "done" ? " ✓" : state === "now" ? ` <i class="pill">on now</i>` : ""}</li>`; }).join("")}
+    <li class="${S.current > S.rounds ? "done" : ""}"><b>${at(new Date(roundStart(S.rounds + 1)))}</b> <span>Final results</span></li></ol>`;
+}
+function boardBlock(title) {
+  if (!S.closed) return "";
+  const players = S.board.map((p) => ({ ...p, last_parts: [p.hour] }));
+  return `<div class="card"><h2>${title}</h2><div id="board"></div><p class="note">The number beside each name is what they scored in hour ${S.closed}.</p></div>`;
+}
+function revealBlock() {
+  const rv = S.reveal; if (!rv || !rv.movies.length) return "";
+  return `<details class="card reveal"><summary>Hour ${rv.no} answers · you scored ${rv.my_points}</summary>${rv.movies.map((m) => {
+    const labels = ["The movie", whoLabel(m.kind), "The year"];
+    return `<div class="rv"><div class="kick">Movie ${m.movie}</div>${clueHTML({ quote: m.quote, kind: m.kind })}
+      <div class="answers">${labels.map((l, i) => { const p = m.picked.find((x) => x.step === i + 1);
+        return `<div class="${p?.right ? "ok" : "no"}"><span>${p?.right ? "✓" : "✗"} ${l}</span><b>${esc(m.answers[i])}${i === 1 && m.who ? ` <em>as ${esc(m.who)}</em>` : ""}</b>${p?.right && p.points ? `<i class="pts">+${p.points}</i>` : ""}${p && !p.right ? `<small>you said ${esc(p.text)}</small>` : !p ? `<small>no answer</small>` : ""}</div>`; }).join("")}</div>
+      ${m.fact ? `<p class="fact">${esc(m.fact)}</p>` : ""}</div>`; }).join("")}</details>`;
+}
+function myHourBlock(r, final) {
+  const rows = r.mine.map((m) => `<li><span>Movie ${m.movie}</span><b>${[0, 1, 2].map((i) => (m.right[i] === true ? "✓" : "✗")).join(" ")}</b><i>${m.points ? "+" + m.points : ""}</i></li>`).join("");
+  return `<ul class="mine">${rows}</ul>${final ? "" : ""}`;
+}
+
+function view() {
+  if (!S) return marquee(`<h1 class="big">Tournament day</h1><p class="fact">Type the code your host gave you.</p>
+    <div class="field"><label for="code">Tournament code</label><input id="code" maxlength="4" autocapitalize="characters" autocomplete="off"></div>
+    <div class="row"><button class="btn" id="go">Open</button></div><p class="err">${esc(msg)}</p>`);
+  if (!me) {
+    if (S.current > S.rounds) return marquee(`<div class="kick">${esc(S.title)}</div><h1 class="big">That's a wrap</h1>`) + boardBlock("Final standings");
+    return marquee(`<div class="kick">${esc(S.title)} · code ${esc(S.code)}</div><h1 class="big">Join the tournament</h1>
+      <p class="fact">A new set of 5 movies comes out each hour. Play them whenever you have a minute in that hour: 30 seconds a movie, three answers each (the movie, the actor, the year). Standings go up at the end of every hour.</p>
+      <div class="field"><label for="uname">Your name on the leaderboard</label><input id="uname" maxlength="20" autocomplete="nickname"></div>
+      <div class="row"><button class="btn" id="join" ${busy ? "disabled" : ""}>Join</button></div><p class="err">${esc(msg)}</p>`) +
+      `<div class="card"><h2>Today</h2>${schedule()}<p class="note">${S.players} signed up so far.</p></div>`;
+  }
+  const hi = `<p class="you">Playing as <b>${esc(S.me.name)}</b></p>`;
+  if (S.current === 0) return marquee(`<div class="kick">${esc(S.title)}</div><h1 class="big">You're in!</h1>
+      <p class="fact">The first movies come out at ${at(S.first_at)} (in <span id="cd" data-to="${Date.parse(S.first_at)}"></span>). Keep this page handy; it updates by itself.</p>${hi}`) +
+      `<div class="card"><h2>Today</h2>${schedule()}<p class="note">${S.players} signed up so far. ${BONUS_NOTE}</p></div>`;
+  if (S.current > S.rounds) {
+    const ranked_ = ranked(S.board), mine = ranked_.findIndex((p) => p.id === S.me.id);
+    return marquee(`<div class="kick">${esc(S.title)}</div><h1 class="big">Final results</h1>${podiumHTML(S.board)}
+      <p class="fact">You finished ${mine >= 0 ? `#${mine + 1} of ${ranked_.length} with ${ranked_[mine].score} points` : ""}. Thanks for playing!</p>${hi}`) + boardBlock("Final standings") + revealBlock();
+  }
+  const r = S.round, a = r.active;
+  if (a) {
+    const st = myStep(a);
+    if (st <= 3) {
+      const q = { ...a.q };
+      return marquee(`<div class="kick">Hour ${r.no} · movie ${a.movie} of ${r.movies}</div>${clueHTML(q)}<div class="bar"><i id="bar"></i></div>`) +
+        `<div class="card"><h2>${st} of 3 · ${partLabel(st - 1, q.kind)}</h2>${optsHTML(q, { list: q.parts[st - 1] })}<p class="err" id="perr"></p>
+         <div class="row"><span class="timer" id="timer"></span></div></div>`;
+    }
+  }
+  const last = doneShown && r.mine.find((m) => m.movie === doneShown);
+  const top = last ? marquee(`<div class="kick">Hour ${r.no} · movie ${last.movie} of ${r.movies}</div>
+      <h1 class="big">${last.right.filter((x) => x).length === 3 ? "All three!" : `${last.right.filter((x) => x).length} of 3 right`}</h1>
+      <p class="fact">${last.points ? `+${last.points} points${last.right.filter((x) => x).length >= 2 ? " plus a bonus" : ""}.` : "No points on that one."} The right answers go up at ${at(r.ends_at)}.</p>
+      ${r.next ? `<div class="row"><button class="btn" id="next">Next movie</button></div>` : ""}`) : "";
+  if (r.next) {
+    if (last) return top + boardBlock(`Standings after hour ${S.closed}`) + revealBlock();
+    return marquee(`<div class="kick">${esc(S.title)} · hour ${r.no} of ${S.rounds}</div><h1 class="big">${r.mine.length ? "Pick up where you left off" : `Hour ${r.no} is open`}</h1>
+      <p class="fact">${esc(modeName(S.schedule[r.no - 1]?.mode))}${S.schedule[r.no - 1]?.theme ? ` · ${esc(S.schedule[r.no - 1].theme)}` : ""} · ${r.movies} movies · 30 seconds each. Play before ${at(r.ends_at)} (<span id="cd" data-to="${Date.parse(r.ends_at)}"></span> left).</p>
+      ${r.mine.length ? myHourBlock(r) : ""}
+      <div class="row"><button class="btn" id="next" ${busy ? "disabled" : ""}>${r.mine.length ? `Start movie ${r.next}` : "Start"}</button></div><p class="err">${esc(msg)}</p>${hi}`) +
+      boardBlock(`Standings after hour ${S.closed}`) + revealBlock();
+  }
+  return marquee(`<div class="kick">Hour ${r.no} done</div><h1 class="big">You scored ${r.my_points}</h1>
+      ${myHourBlock(r)}
+      <p class="fact">Standings and the right answers go up at ${at(r.ends_at)} (in <span id="cd" data-to="${Date.parse(r.ends_at)}"></span>). ${r.no < S.rounds ? `Then hour ${r.no + 1} opens.` : "That's the last hour: final results then!"}</p>${hi}`) +
+    boardBlock(`Standings after hour ${S.closed}`) + revealBlock();
+}
+
+function render() {
+  const k = viewKey();
+  if (k !== cur) {
+    const open = !!document.querySelector("details.reveal[open]");
+    cur = k; main.innerHTML = view(); bind();
+    if (open) document.querySelector("details.reveal")?.setAttribute("open", "");
+    const b = $("#board"); if (b && S) animateBoard(b, S.board.map((p) => ({ ...p, last_parts: p.hour ? [p.hour] : [] })), 25, S.me?.id);
+  }
+  tick();
+}
+function tick() {
+  document.querySelectorAll("#cd").forEach((el) => { el.textContent = until(+el.dataset.to - now()); });
+  const a = S?.round?.active; if (!a) return;
+  const left = Math.max(0, 30 - (now() - Date.parse(a.started_at)) / 1000);
+  const t = $("#timer"), b = $("#bar");
+  if (t) t.textContent = Math.ceil(left) + "s";
+  if (b) b.style.width = (left / 30) * 100 + "%";
+  if (left <= 0 && myStep(a) <= 3 && !tick.loading) { tick.loading = true; doneShown = a.movie; load().finally(() => (tick.loading = false)); }
+}
+
+function bind() {
+  const on = (id, f) => { const e = $("#" + id); if (e) e.onclick = f; };
+  const enter = (id, f) => $("#" + id)?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); f(); } });
+  on("go", () => { code = ($("#code").value || "").toUpperCase().trim(); msg = ""; me = store.get("tt-" + code); picks = store.get("tt-picks-" + code) || {}; history.replaceState(null, "", "?t=" + code); load(); });
+  enter("code", () => $("#go").click());
+  on("join", join); enter("uname", join);
+  on("next", next);
+  document.querySelectorAll(".opt").forEach((b) => b.addEventListener("click", () => answer(+b.dataset.i)));
+}
+async function join() {
+  const name = ($("#uname").value || "").trim();
+  if (!name) { msg = "Type a name first."; cur = ""; return render(); }
+  busy = true; msg = ""; render();
+  try {
+    const r = await rpc("tt_join", { p_code: code, p_name: name });
+    if (r.error) msg = { name_taken: "Someone already has that name. Try another.", over: "This tournament is over.", full: "This tournament is full.", bad_name: "Use 1 to 20 characters." }[r.error] || "Couldn't join.";
+    else { me = { player_id: r.player_id, token: r.token, name }; store.set("tt-" + code, me); }
+  } catch { msg = "Couldn't reach the game. Check your connection."; }
+  busy = false; cur = ""; load();
+}
+async function next() {
+  busy = true; doneShown = 0; msg = ""; render();
+  try {
+    const r = await rpc("tt_next", { p_player: me.player_id, p_token: me.token });
+    if (r.error === "closed") msg = "This hour has ended.";
+    else if (r.error === "no_questions") msg = "This hour's movies aren't ready yet. Try again in a minute.";
+  } catch { msg = "Couldn't reach the game. Try again."; }
+  busy = false; cur = ""; await load();
+}
+function answer(i) {
+  const a = S.round.active, st = myStep(a), round = S.round.no;
+  if (!a || st > 3) return;
+  picks[pkey(round, a.movie, st)] = i; store.set("tt-picks-" + code, picks);
+  if (st === 3) doneShown = a.movie;
+  render();
+  sending = sending.then(async () => {
+    try {
+      const r = await rpc("tt_answer", { p_player: me.player_id, p_token: me.token, p_round: round, p_movie: a.movie, p_step: st, p_choice: i });
+      if (r.error === "not_player") { store.del("tt-" + code); me = null; }
+      else if (r.error && !["too_late", "out_of_order"].includes(r.error)) throw new Error(r.error);
+    } catch { delete picks[pkey(round, a.movie, st)]; store.set("tt-picks-" + code, picks); doneShown = 0; cur = ""; render(); const e = $("#perr"); if (e) e.textContent = "That answer didn't send. Tap again."; }
+    if (st === 3) await load();
+  });
+}
+
+load();
+setInterval(() => { if (!S?.round?.active || myStep(S.round.active) > 3) load(); }, 8000);
+setInterval(tick, 250);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+}
+</script>
+</body>
+</html>

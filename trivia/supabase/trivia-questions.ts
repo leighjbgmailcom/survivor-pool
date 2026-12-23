@@ -52,7 +52,7 @@ function makeYears(year: number) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "method" }, 405);
-  let body: { pin?: string; game?: string; theme?: string; rounds?: number; mode?: string; replace?: number };
+  let body: { pin?: string; game?: string; theme?: string; rounds?: number; mode?: string; replace?: number; tourney?: string; round?: number };
   try { body = await req.json(); } catch { return json({ error: "bad_request" }, 400); }
   const pin = String(body.pin || ""), game = String(body.game || "");
   const theme = String(body.theme || "").slice(0, 120).replace(/[\r\n]+/g, " ");
@@ -60,7 +60,10 @@ Deno.serve(async (req) => {
   const rounds = replaceAt >= 0 ? 1 : Math.min(10, Math.max(1, Number(body.rounds) || 5));
   const MODES = ["quote", "poster", "emoji", "scene", "mix"];
   const mode = MODES.includes(String(body.mode)) ? String(body.mode) : "quote";
-  if (!/^[0-9a-f-]{36}$/i.test(game)) return json({ error: "bad_game" }, 400);
+  // A tournament round instead of a live game: same writer, saved to that round.
+  const tourney = String(body.tourney || ""), tRound = Number(body.round) || 0;
+  const isTT = /^[0-9a-f-]{36}$/i.test(tourney);
+  if (isTT ? !(tRound >= 1 && tRound <= 10) : !/^[0-9a-f-]{36}$/i.test(game)) return json({ error: "bad_game" }, 400);
   if ((await rpc("trivia_check_pin", { p_pin: pin })) !== true) return json({ error: "bad_pin" }, 403);
 
   const key = Deno.env.get("ANTHROPIC_API_KEY");
@@ -124,13 +127,24 @@ Reply only by calling the save_questions tool, once, with all of them. Don't wri
 
   // Replacing one question: the game must still be in the lobby; avoid every movie already in it.
   let current: ReturnType<typeof tidy>[] = [];
-  if (replaceAt >= 0) {
+  let otherRounds: string[] = [];
+  if (isTT) {
+    const t = (await (await db(`trivia_tt?select=first_at,round_minutes&id=eq.${tourney}`)).json())?.[0];
+    if (!t) return json({ error: "no_tourney" }, 404);
+    if (Date.now() >= Date.parse(t.first_at) + (tRound - 1) * t.round_minutes * 60000) return json({ error: "game_started" }, 409);
+    const keys = (await (await db(`trivia_tt_keys?select=round_no,questions&tt_id=eq.${tourney}`)).json()) || [];
+    for (const k of keys) {
+      if (k.round_no === tRound) { if (replaceAt >= 0) current = k.questions || []; }
+      else for (const q of k.questions || []) otherRounds.push(q.options[q.answer]); // no movie twice in one day
+    }
+    if (replaceAt >= 0 && replaceAt >= current.length) return json({ error: "no_question" }, 400);
+  } else if (replaceAt >= 0) {
     const g = (await (await db(`trivia_games?select=phase,round,src,theme&id=eq.${game}`)).json())?.[0];
     if (!g || g.phase !== "lobby" || g.round !== 0) return json({ error: "game_started" }, 409);
     current = (await (await db(`trivia_keys?select=questions&game_id=eq.${game}`)).json())?.[0]?.questions || [];
     if (replaceAt >= current.length) return json({ error: "no_question" }, 400);
   }
-  const inGame = current.map((q) => q.options[q.answer]);
+  const inGame = [...current.map((q) => q.options[q.answer]), ...otherRounds];
 
   // Movies used in the last few games, so a new game feels new.
   let recent: string[] = [];
@@ -239,11 +253,14 @@ Reply only by calling the save_questions tool, once, with all of them. Don't wri
     const old = current[replaceAt], oldTitle = old.options[old.answer];
     await db(`trivia_library?theme_key=eq.${encodeURIComponent(themeKey)}&movie=eq.${encodeURIComponent(oldTitle)}`, { method: "DELETE" });
     const next = [...current]; next[replaceAt] = out[0];
-    const r2 = await rpc("trivia_set_questions", { p_pin: pin, p_game: game, p_questions: next, p_src: "checked by host", p_theme: theme || null });
+    const r2 = isTT ? await rpc("tt_set_round", { p_pin: pin, p_tt: tourney, p_round: tRound, p_questions: next, p_mode: mode, p_theme: theme || null })
+      : await rpc("trivia_set_questions", { p_pin: pin, p_game: game, p_questions: next, p_src: "checked by host", p_theme: theme || null });
     if (!r2 || r2.error) return json({ error: r2?.error || "save_failed" }, 400);
     return json({ ok: true, replaced: replaceAt, removed: oldTitle });
   }
-  const saved = await rpc("trivia_set_questions", { p_pin: pin, p_game: game, p_questions: [...out].sort(() => Math.random() - 0.5), p_src: src, p_theme: theme || null });
+  const shuffled = [...out].sort(() => Math.random() - 0.5);
+  const saved = isTT ? await rpc("tt_set_round", { p_pin: pin, p_tt: tourney, p_round: tRound, p_questions: shuffled, p_mode: mode, p_theme: theme || null })
+    : await rpc("trivia_set_questions", { p_pin: pin, p_game: game, p_questions: shuffled, p_src: src, p_theme: theme || null });
   if (!saved || saved.error) return json({ error: saved?.error || "save_failed" }, 400);
   return json({ ok: true, count: out.length, saved: picked.length, fromClaude });
 });
