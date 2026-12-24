@@ -118,3 +118,30 @@ function watchGame(gameId, onGame, onPlayers) {
   const t = setInterval(() => { loadGame(); loadPlayers(); }, 2500);
   return () => { stopped = true; clearInterval(t); sb.removeChannel(ch); };
 }
+
+// Holiday touch, Dec 1 – Jan 6 only: a sprig of holly and one of mistletoe in the bottom corners,
+// swaying a little with berries that shimmer. Purely decorative: behind the content, no clicks, still for reduced motion.
+(function holidayDecor() {
+  const d = new Date(), m = d.getMonth(), day = d.getDate();
+  if (!((m === 11) || (m === 0 && day <= 6)) || new URLSearchParams(location.search).has("nodecor")) return;
+  const leaf = (t) => `<path transform="${t}" d="M0 0 C6 -4 10 -2 13 -7 C14 -2 18 0 22 -2 C21 2 24 6 28 7 C24 9 23 13 24 17 C20 15 16 17 13 20 C12 16 8 14 3 15 C5 11 3 6 0 0 Z" fill="url(#hl)" stroke="#0d3b22" stroke-width="1"/>`;
+  const holly = `<svg viewBox="0 0 120 90" aria-hidden="true"><defs><linearGradient id="hl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3f9a5c"/><stop offset="1" stop-color="#17583a"/></linearGradient>
+    <radialGradient id="hb" cx=".35" cy=".35" r=".7"><stop offset="0" stop-color="#ff8a8a"/><stop offset=".45" stop-color="#d8182f"/><stop offset="1" stop-color="#7d0614"/></radialGradient></defs>
+    <g class="sway">${leaf("translate(52 52) rotate(200) scale(1.5)")}${leaf("translate(58 50) rotate(-25) scale(1.5)")}${leaf("translate(55 46) rotate(-100) scale(1.2)")}
+    <circle class="berry" cx="52" cy="54" r="6" fill="url(#hb)"/><circle class="berry b2" cx="62" cy="57" r="6" fill="url(#hb)"/><circle class="berry b3" cx="56" cy="63" r="6" fill="url(#hb)"/>
+    <path class="spark" d="M70 40 l2 6 6 2 -6 2 -2 6 -2 -6 -6 -2 6 -2z" fill="#fff6c8"/></g></svg>`;
+  const mist = `<svg viewBox="0 0 120 90" aria-hidden="true"><defs><linearGradient id="ml" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a7c76a"/><stop offset="1" stop-color="#5b7f34"/></linearGradient>
+    <radialGradient id="mb" cx=".35" cy=".35" r=".7"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d9dcc4"/></radialGradient></defs>
+    <g class="sway s2"><path d="M60 8 C60 30 58 40 60 58" stroke="#6b5a2e" stroke-width="3" fill="none"/>
+    <ellipse cx="44" cy="44" rx="17" ry="7" transform="rotate(-35 44 44)" fill="url(#ml)"/><ellipse cx="76" cy="44" rx="17" ry="7" transform="rotate(35 76 44)" fill="url(#ml)"/>
+    <ellipse cx="47" cy="62" rx="14" ry="6" transform="rotate(-55 47 62)" fill="url(#ml)"/><ellipse cx="73" cy="62" rx="14" ry="6" transform="rotate(55 73 62)" fill="url(#ml)"/>
+    <path d="M52 6 q8 -8 16 0 q-8 6 -16 0z M60 6 l-6 10 M60 6 l6 10" stroke="#c0182d" stroke-width="3" fill="#d8182f"/>
+    <circle class="berry" cx="57" cy="58" r="4.5" fill="url(#mb)"/><circle class="berry b2" cx="64" cy="61" r="4.5" fill="url(#mb)"/><circle class="berry b3" cx="60" cy="66" r="4.5" fill="url(#mb)"/>
+    <path class="spark s3" d="M38 24 l1.6 4.8 4.8 1.6 -4.8 1.6 -1.6 4.8 -1.6 -4.8 -4.8 -1.6 4.8 -1.6z" fill="#fff6c8"/></g></svg>`;
+  const add = () => {
+    const a = document.createElement("div"); a.className = "decor decor-l"; a.innerHTML = holly;
+    const b = document.createElement("div"); b.className = "decor decor-r"; b.innerHTML = mist;
+    document.body.append(a, b);
+  };
+  document.body ? add() : addEventListener("DOMContentLoaded", add);
+})();

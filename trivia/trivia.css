@@ -123,3 +123,20 @@ main{max-width:1100px;margin:0 auto;padding:18px max(4vw,16px) 48px}
 details.reveal summary{cursor:pointer;font-weight:800;color:var(--gold);font-size:18px}
 details.reveal .rv{margin-top:16px;padding-top:12px;border-top:1px solid #fff2}
 details.reveal .quote{font-size:22px}
+/* Holiday decor (common.js adds it Dec 1 – Jan 6): bottom corners, behind everything */
+.decor{position:fixed;bottom:4px;width:clamp(78px,11vw,150px);z-index:0;pointer-events:none;opacity:.92;filter:drop-shadow(0 3px 5px #0007)}
+.decor svg{display:block;width:100%;height:auto;overflow:visible}
+.decor-l{left:4px}
+.decor-r{right:4px}
+.top,main{position:relative;z-index:1}
+.decor .sway{transform-box:fill-box;transform-origin:50% 0%;animation:sway 7s ease-in-out infinite}
+.decor .sway.s2{animation-duration:8.5s;animation-delay:-3s}
+.decor .berry{animation:shimmer 3.2s ease-in-out infinite}
+.decor .berry.b2{animation-delay:-1.1s}.decor .berry.b3{animation-delay:-2.2s}
+.decor .spark{transform-box:fill-box;transform-origin:center;animation:twinkle 4s ease-in-out infinite;opacity:0}
+.decor .spark.s3{animation-delay:-2s}
+@keyframes sway{0%,100%{transform:rotate(-1.6deg)}50%{transform:rotate(1.6deg)}}
+@keyframes shimmer{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35) drop-shadow(0 0 3px #ffd7d7)}}
+@keyframes twinkle{0%,60%,100%{opacity:0;transform:scale(.4)}75%{opacity:.95;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.decor *{animation:none!important}}
+@media (max-width:560px){.decor{width:60px;opacity:.5}}
