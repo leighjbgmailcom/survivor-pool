@@ -20,7 +20,17 @@
   .qa .ans{font-size:14px;color:var(--dim)}
   .qa .ans b{color:#7dffa5}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .plist{columns:2;font-size:15px;padding-left:18px}
+  .tablewrap{overflow-x:auto}
+  table.prog{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
+  table.prog th,table.prog td{padding:7px 8px;border-bottom:1px solid #fff1;text-align:center;white-space:nowrap}
+  table.prog th{color:var(--dim);font-weight:600;font-size:13px}
+  table.prog th.now{color:var(--gold)}
+  table.prog .nm{text-align:left}
+  .pg.done{color:#7dffa5;font-weight:700}
+  .pg.part{color:var(--gold);font-weight:700}
+  .pg.miss{color:#fff5;font-size:13px}
+  td.pg:empty::after{content:"·";color:#fff3}
+  .tot{font-weight:800}
   @media (max-width:640px){.rset,.grid2{grid-template-columns:1fr}.plist{columns:1}}
 </style>
 </head>
@@ -79,10 +89,32 @@ function view() {
       <p class="err">${esc(msg)}</p>`) +
     `<div class="row"><label class="check"><input type="checkbox" id="showAns" ${showAns ? "checked" : ""}> Show the right answers</label></div>` +
     `<div class="rounds">${T.round_list.map(roundCard).join("")}</div>` +
-    `<div class="card"><h2>Players (${T.players.length})</h2>${T.players.length ? `<ol class="plist">${ranked(T.players).map((p) => `<li>${esc(p.name)} · ${p.score}</li>`).join("")}</ol><p class="note">Live totals, including the hour in progress (players only see standings once each hour ends).</p>` : `<p class="note">Nobody yet.</p>`}</div>
-    <div class="row"><button class="btn ghost" id="newT">${sure === "new" ? "Tap again to set up another" : "Set up another tournament"}</button></div>`;
+    playersCard() +
+    `<div class="row"><button class="btn ghost" id="newT">${sure === "new" ? "Tap again to set up another" : "Set up another tournament"}</button></div>`;
 }
 
+// Who's playing and how far each person got in every hour (movies played of the hour's total, points).
+function playersCard() {
+  const P = ranked(T.players), R = T.round_list, cur = T.current;
+  if (!P.length) return `<div class="card"><h2>Players (0)</h2><p class="note">Nobody yet. Share the player link.</p></div>`;
+  const total = (r) => (r.questions || []).length || 5;
+  const cell = (p, r) => {
+    const g = p.progress?.[r.round], n = g?.movies || 0, all = total(r);
+    if (n >= all) return `<td class="pg done" title="${g.pts} points">✓ ${g.pts.toLocaleString()}</td>`;
+    if (n > 0) return `<td class="pg part" title="${g.pts} points so far">${n}/${all}</td>`;
+    return `<td class="pg ${r.round < cur ? "miss" : ""}">${r.round < cur ? "missed" : r.round === cur ? "not yet" : ""}</td>`;
+  };
+  let sum = "";
+  if (cur >= 1 && cur <= T.rounds) {
+    const r = R[cur - 1], all = total(r);
+    const done = P.filter((p) => (p.progress?.[cur]?.movies || 0) >= all).length, part = P.filter((p) => { const n = p.progress?.[cur]?.movies || 0; return n > 0 && n < all; }).length;
+    sum = `<p class="fact">Hour ${cur} so far: <b>${done}</b> finished · <b>${part}</b> partway · <b>${P.length - done - part}</b> not started</p>`;
+  }
+  return `<div class="card"><h2>Players (${P.length})</h2>${sum}
+    <div class="tablewrap"><table class="prog"><thead><tr><th>#</th><th class="nm">Name</th>${R.map((r) => `<th class="${r.round === cur ? "now" : ""}">${at(Date.parse(T.first_at) + (r.round - 1) * T.round_minutes * 60000)}</th>`).join("")}<th>Total</th></tr></thead>
+    <tbody>${P.map((p, i) => `<tr><td>${i + 1}</td><td class="nm">${esc(p.name)}</td>${R.map((r) => cell(p, r)).join("")}<td class="tot">${p.score.toLocaleString()}</td></tr>`).join("")}</tbody></table></div>
+    <p class="note">✓ = played every movie that hour (with points) · 2/5 = partway · live totals include the hour in progress. Players only see standings when each hour ends.</p></div>`;
+}
 function roundCard(r) {
   const start = Date.parse(T.first_at) + (r.round - 1) * T.round_minutes * 60000, end = start + T.round_minutes * 60000;
   const started = T.current >= r.round, qs = r.questions || [];
