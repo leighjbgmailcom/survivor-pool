@@ -83,7 +83,7 @@ function myHourBlock(r, final) {
 
 function view() {
   if (!S) return marquee(`<h1 class="big">Tournament day</h1><p class="fact">Type the code your host gave you.</p>
-    <div class="field"><label for="code">Tournament code</label><input id="code" maxlength="4" autocapitalize="characters" autocomplete="off"></div>
+    <div class="field"><label for="code">Tournament code</label><input id="code" maxlength="10" autocapitalize="characters" autocomplete="off"></div>
     <div class="row"><button class="btn" id="go">Open</button></div><p class="err">${esc(msg)}</p>`);
   if (!me) {
     if (S.current > S.rounds) return marquee(`<div class="kick">${esc(S.title)}</div><h1 class="big">That's a wrap</h1>`) + boardBlock("Final standings");

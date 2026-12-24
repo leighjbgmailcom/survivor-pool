@@ -48,6 +48,7 @@ const modeSel = (id, v) => `<select id="${id}">${MODES.map(([k, l]) => `<option 
 const DEFAULT_MODES = ["quote", "poster", "song", "emoji", "mix", "scene", "quote", "poster", "song", "mix"];
 const HOLIDAY = "Christmas and the holiday season (Hanukkah, Kwanzaa, New Year's)";
 const hostLink = () => new URL("tourney-host.html?tt=" + ttId, location.href).href;
+const codeErr = (e) => ({ bad_code: "Use 3 to 10 letters or numbers.", taken: "That code is already in use.", has_players: "People have already joined, so the code can't change now." }[e] || "Couldn't change the code.");
 const link = () => new URL("tourney.html?t=" + T.code, location.href).href;
 
 async function load() {
@@ -72,6 +73,7 @@ function view() {
   return marquee(`<div class="kick">${esc(T.title)}</div><h1 class="big">Code ${esc(T.code)}</h1>
       <p class="fact">${esc(phase)} · final results at ${at(endAt)} · ${T.players.length} signed up</p>
       <div class="field"><label>Player link (post it in your Teams chat)</label><div class="row tight"><input id="plink" readonly value="${esc(link())}"><button class="btn ghost" id="copy" type="button">Copy</button></div></div>
+      ${T.players.length ? "" : `<div class="field"><label for="codeNew">Change the code (before anyone joins)</label><div class="row tight"><input id="codeNew" maxlength="10" autocapitalize="characters" value="${esc(T.code)}"><button class="btn ghost" id="setCode" type="button">Save code</button></div></div>`}
       <p class="note">Players open the link, pick a name, and come back each hour. Every hour's movies open and close by themselves on the clock, so this page doesn't need to stay open.</p>
       ${missing ? `<div class="row"><button class="btn" id="writeAll" ${busy ? "disabled" : ""}>${busy === "all" ? "Writing questions…" : `Write questions for ${missing} hour${missing > 1 ? "s" : ""}`}</button></div>` : `<p class="pill">All hours have questions ✓</p>`}
       <p class="err">${esc(msg)}</p>`) +
@@ -98,7 +100,8 @@ function roundCard(r) {
 function newForm() {
   return marquee(`<h1 class="big">Set up a tournament day</h1>
     <p class="fact">Players sign up, then a new set of movies comes out every hour. They play whenever they have a minute in that hour, see their score straight away, and the standings and answers go up when the hour ends.</p>
-    <div class="field"><label for="title">Name</label><input id="title" maxlength="60" value="Holiday Movie Trivia"></div>
+    <div class="grid2"><div class="field"><label for="title">Name</label><input id="title" maxlength="60" value="Holiday Movie Trivia"></div>
+      <div class="field"><label for="ncode">Your own code (optional)</label><input id="ncode" maxlength="10" autocapitalize="characters" placeholder="e.g. HOHOHO"></div></div>
     <div class="grid2"><div class="field"><label for="day">Day</label><input id="day" type="date" value="${todayISO()}"></div>
       <div class="field"><label for="signup">Sign-up opens</label><input id="signup" type="time" value="09:00"></div>
       <div class="field"><label for="first">First movies at</label><input id="first" type="time" value="10:00"></div>
@@ -140,6 +143,10 @@ function bind() {
   $("#showAns")?.addEventListener("change", (e) => { showAns = e.target.checked; store.set("tt-show-answers", showAns); render(); });
   on("copy", () => { navigator.clipboard?.writeText(link()); $("#copy").textContent = "Copied ✓"; });
   on("writeAll", writeAll);
+  on("setCode", async () => {
+    const c = await rpc("tt_set_code", { p_pin: pin, p_tt: ttId, p_code: $("#codeNew").value }).catch(() => ({}));
+    msg = c.ok ? `Code changed to ${c.code}. Share the new link.` : codeErr(c.error); await load();
+  });
   on("newT", () => { if (sure !== "new") { sure = "new"; render(); setTimeout(() => { if (sure === "new") { sure = ""; render(); } }, 4000); return; }
     sure = ""; store.del("tt-host-id"); ttId = null; T = null; render(); });
   document.querySelectorAll("[data-write]").forEach((b) => b.onclick = () => writeRound(+b.dataset.write));
@@ -158,7 +165,12 @@ async function create() {
     for (let i = 1; i <= n; i++) { modes.push($("#nmode" + i).value); themes.push($("#ntheme" + i).value.trim()); }
     const r = await rpc("tt_create", { p_pin: pin, p_title: $("#title").value, p_signup: signup.toISOString(), p_first: first.toISOString(), p_rounds: n, p_minutes: 60, p_modes: modes, p_themes: themes });
     if (r.error) msg = r.error === "bad_pin" ? "Your PIN stopped working." : "Check the times.";
-    else { ttId = r.id; store.set("tt-host-id", ttId); busy = ""; await load(); return writeAll(); }
+    else {
+      ttId = r.id; store.set("tt-host-id", ttId);
+      const want = ($("#ncode")?.value || "").trim();
+      if (want) { const c = await rpc("tt_set_code", { p_pin: pin, p_tt: ttId, p_code: want }).catch(() => ({})); if (c.error) msg = codeErr(c.error) + ` It's using ${r.code} for now; you can change it below.`; }
+      busy = ""; await load(); return writeAll();
+    }
   } catch { msg = "Couldn't create it. Try again."; }
   busy = ""; render();
 }
