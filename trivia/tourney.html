@@ -62,7 +62,7 @@ function viewKey() {
 const myStep = (a) => { let st = 1; while (st <= 3 && picks[pkey(S.round.no, a.movie, st)] != null) st++; return Math.max(st, (a.answered || 0) + 1); };
 
 function schedule() {
-  return `<ol class="sched">${S.schedule.map((r) => {
+  return `<ol class="sched">${S.schedule.filter((r) => r.round <= S.rounds).map((r) => {
     const st = roundStart(r.round), state = S.current > r.round ? "done" : S.current === r.round ? "now" : "";
     return `<li class="${state}"><b>${at(new Date(st))}</b> <span>Hour ${r.round}: ${esc(modeName(r.mode))}${r.theme ? ` · ${esc(r.theme)}` : ""}</span>${state === "done" ? " ✓" : state === "now" ? ` <i class="pill">on now</i>` : ""}</li>`; }).join("")}
     <li class="${S.current > S.rounds ? "done" : ""}"><b>${at(new Date(roundStart(S.rounds + 1)))}</b> <span>Final results</span></li></ol>`;

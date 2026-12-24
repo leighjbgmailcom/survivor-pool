@@ -83,15 +83,20 @@ function view() {
   if (!ttId) return newForm();
   if (!T) return marquee(`<div class="quote">Loading…</div>`);
   const nowRound = T.current, endAt = Date.parse(T.first_at) + T.rounds * T.round_minutes * 60000;
-  const phase = nowRound === 0 ? `Sign-up is open · first movies at ${at(T.first_at)}` : nowRound > T.rounds ? "Finished · final results are up" : `Hour ${nowRound} of ${T.rounds} is on`;
+  const phase = nowRound === 0 ? `Sign-up is open · first movies at ${at(T.first_at)}` : nowRound > T.rounds ? (T.ended_at ? `Ended early at ${at(T.ended_at)} · final results are up` : "Finished · final results are up") : `Hour ${nowRound} of ${T.rounds} is on`;
+  const naturalEnd = Date.parse(T.first_at) + (T.orig_rounds || T.rounds) * T.round_minutes * 60000;
+  const endBtn = nowRound >= 1 && nowRound <= T.rounds
+    ? `<div class="row"><button class="btn warn" id="endNow">${sure === "end" ? "Tap again: end now and post the final results" : "End the game now and show final results"}</button></div>
+       <p class="note">Hour ${nowRound} counts as the last hour: anyone partway keeps what they've scored. Later hours won't be played.</p>`
+    : T.ended_at && Date.now() < naturalEnd ? `<div class="row"><button class="btn ghost" id="reopen">${sure === "reopen" ? "Tap again to reopen" : "Oops, reopen the game"}</button></div>` : "";
   const missing = T.round_list.filter((r) => !r.ready && r.round > nowRound).length;
   return marquee(`<div class="kick">${esc(T.title)}</div><h1 class="big">Code ${esc(T.code)}</h1>
-      <p class="fact">${esc(phase)} · final results at ${at(endAt)} · ${T.players.length} signed up</p>
+      <p class="fact">${esc(phase)}${T.ended_at ? "" : ` · final results at ${at(endAt)}`} · ${T.players.length} signed up</p>
       <div class="field"><label>Player link (post it in your Teams chat)</label><div class="row tight"><input id="plink" readonly value="${esc(link())}"><button class="btn ghost" id="copy" type="button">Copy</button></div></div>
       ${T.players.length ? "" : `<div class="field"><label for="codeNew">Change the code (before anyone joins)</label><div class="row tight"><input id="codeNew" maxlength="10" autocapitalize="characters" value="${esc(T.code)}"><button class="btn ghost" id="setCode" type="button">Save code</button></div></div>`}
       <p class="note">Players open the link, pick a name, and come back each hour. Every hour's movies open and close by themselves on the clock, so this page doesn't need to stay open.</p>
       ${missing ? `<div class="row"><button class="btn" id="writeAll" ${busy ? "disabled" : ""}>${busy === "all" ? "Writing questions…" : `Write questions for ${missing} hour${missing > 1 ? "s" : ""}`}</button></div>` : `<p class="pill">All hours have questions ✓</p>`}
-      <p class="err">${esc(msg)}</p>`) +
+      ${endBtn}<p class="err">${esc(msg)}</p>`) +
     `<div class="row"><label class="check"><input type="checkbox" id="showAns" ${showAns ? "checked" : ""}> Show the right answers</label></div>` +
     `<div class="rounds">${T.round_list.map(roundCard).join("")}</div>` +
     playersCard() +
@@ -127,6 +132,7 @@ function playersCard() {
 function roundCard(r) {
   const start = Date.parse(T.first_at) + (r.round - 1) * T.round_minutes * 60000, end = start + T.round_minutes * 60000;
   const started = T.current >= r.round, qs = r.questions || [];
+  if (T.ended_at && r.round > T.rounds) return `<section class="card"><div class="rhead"><h2>Hour ${r.round}</h2><span class="pill">Not played (ended early)</span></div></section>`;
   return `<section class="card"><div class="rhead"><h2>Hour ${r.round} · ${at(start)}–${at(end)}</h2>
       <span class="pill">${started ? (T.current > r.round ? `Done · ${r.played} played` : `On now · ${r.played} played`) : r.ready ? `${qs.length} movies ready ✓` : "No questions yet"}</span></div>
     ${started ? `<p class="note">${esc((MODES.find((m) => m[0] === r.mode) || [, r.mode])[1])}${r.theme ? ` · ${esc(r.theme)}` : ""}</p>` : `<div class="rset">${modeSel("mode" + r.round, r.mode)}<input id="theme${r.round}" maxlength="120" placeholder="Theme (optional), e.g. Christmas" value="${esc(r.theme || "")}">
@@ -184,6 +190,15 @@ function bind() {
   $("#showAns")?.addEventListener("change", (e) => { showAns = e.target.checked; store.set("tt-show-answers", showAns); render(); });
   on("copy", () => { navigator.clipboard?.writeText(link()); $("#copy").textContent = "Copied ✓"; });
   on("writeAll", writeAll);
+  const twice = (key, f) => async () => { if (sure !== key) { sure = key; render(); setTimeout(() => { if (sure === key) { sure = ""; render(); } }, 4000); return; } sure = ""; await f(); };
+  on("endNow", twice("end", async () => {
+    const r = await rpc("tt_end", { p_pin: pin, p_tt: ttId }).catch(() => ({}));
+    msg = r.ok ? "The game is over. Players now see the final results and podium." : "Couldn't end the game. Try again."; await load();
+  }));
+  on("reopen", twice("reopen", async () => {
+    const r = await rpc("tt_end", { p_pin: pin, p_tt: ttId, p_reopen: true }).catch(() => ({}));
+    msg = r.ok ? "Reopened. The hours run on the clock again." : "Couldn't reopen it."; await load();
+  }));
   document.querySelectorAll("[data-move]").forEach((b) => b.onclick = async () => {
     const r = await rpc("tt_move_link", { p_pin: pin, p_player: b.dataset.move }).catch(() => ({}));
     if (!r.ok) { msg = "Couldn't make the link. Try again."; return render(); }
