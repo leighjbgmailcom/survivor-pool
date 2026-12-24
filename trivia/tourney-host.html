@@ -31,6 +31,10 @@
   .pg.miss{color:#fff5;font-size:13px}
   td.pg:empty::after{content:"·";color:#fff3}
   .tot{font-weight:800}
+  td.acts{white-space:nowrap;font-size:13px}
+  .link-btn.danger{color:#ff9aa5}
+  tr.moverow td{text-align:left;white-space:normal;background:#ffc93c14;font-size:14px}
+  tr.moverow .row.tight{margin-top:8px}
   @media (max-width:640px){.rset,.grid2{grid-template-columns:1fr}.plist{columns:1}}
 </style>
 </head>
@@ -50,6 +54,7 @@ const fromLink = new URLSearchParams(location.search).get("tt");
 if (fromLink && /^[0-9a-f-]{36}$/i.test(fromLink)) { ttId = fromLink; store.set("tt-host-id", ttId); }
 // Answers are hidden unless you ask for them, so you can check the questions and still play.
 let showAns = !!store.get("tt-show-answers");
+let moveFor = "", moveUrl = "";
 const marquee = (inner) => `<div class="marquee">${inner}</div>`;
 const at = (d) => new Date(d).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const pad = (n) => String(n).padStart(2, "0");
@@ -111,8 +116,12 @@ function playersCard() {
     sum = `<p class="fact">Hour ${cur} so far: <b>${done}</b> finished · <b>${part}</b> partway · <b>${P.length - done - part}</b> not started</p>`;
   }
   return `<div class="card"><h2>Players (${P.length})</h2>${sum}
-    <div class="tablewrap"><table class="prog"><thead><tr><th>#</th><th class="nm">Name</th>${R.map((r) => `<th class="${r.round === cur ? "now" : ""}">${at(Date.parse(T.first_at) + (r.round - 1) * T.round_minutes * 60000)}</th>`).join("")}<th>Total</th></tr></thead>
-    <tbody>${P.map((p, i) => `<tr><td>${i + 1}</td><td class="nm">${esc(p.name)}</td>${R.map((r) => cell(p, r)).join("")}<td class="tot">${p.score.toLocaleString()}</td></tr>`).join("")}</tbody></table></div>
+    <div class="tablewrap"><table class="prog"><thead><tr><th>#</th><th class="nm">Name</th>${R.map((r) => `<th class="${r.round === cur ? "now" : ""}">${at(Date.parse(T.first_at) + (r.round - 1) * T.round_minutes * 60000)}</th>`).join("")}<th>Total</th><th></th></tr></thead>
+    <tbody>${P.map((p, i) => `<tr><td>${i + 1}</td><td class="nm">${esc(p.name)}</td>${R.map((r) => cell(p, r)).join("")}<td class="tot">${p.score.toLocaleString()}</td>
+      <td class="acts"><button class="link-btn" data-move="${p.id}">Move</button> <button class="link-btn danger" data-del="${p.id}">${sure === "del" + p.id ? "Tap again" : "Remove"}</button></td></tr>
+      ${moveFor === p.id && moveUrl ? `<tr class="moverow"><td colspan="${R.length + 4}">Send this link to <b>${esc(p.name)}</b>. Opening it signs them in on the new screen with their points; the old screen stops working.
+        <div class="row tight"><input readonly value="${esc(moveUrl)}" id="moveUrl"><button class="btn ghost" id="copyMove" type="button">Copy</button></div></td></tr>` : ""}`).join("")}</tbody></table></div>
+    <p class="note"><b>Locked out on another screen?</b> Tap <b>Move</b> and send them the link: they keep their name and points. <b>Remove</b> takes a player out completely (their points too), so they can join again with the same name.</p>
     <p class="note">✓ = played every movie that hour (with points) · 2/5 = partway · live totals include the hour in progress. Players only see standings when each hour ends.</p></div>`;
 }
 function roundCard(r) {
@@ -153,7 +162,7 @@ function endNote() {
 }
 
 function render() {
-  const k = JSON.stringify([!!pin, ttId, T && { ...T, now: 0 }, msg, busy, sure, showAns]);
+  const k = JSON.stringify([!!pin, ttId, T && { ...T, now: 0 }, msg, busy, sure, showAns, moveFor, moveUrl]);
   if (k === cur) return;
   const keep = {}; document.querySelectorAll("input,select").forEach((e) => { if (e.id) keep[e.id] = e.value; });
   cur = k; main.innerHTML = view();
@@ -175,6 +184,18 @@ function bind() {
   $("#showAns")?.addEventListener("change", (e) => { showAns = e.target.checked; store.set("tt-show-answers", showAns); render(); });
   on("copy", () => { navigator.clipboard?.writeText(link()); $("#copy").textContent = "Copied ✓"; });
   on("writeAll", writeAll);
+  document.querySelectorAll("[data-move]").forEach((b) => b.onclick = async () => {
+    const r = await rpc("tt_move_link", { p_pin: pin, p_player: b.dataset.move }).catch(() => ({}));
+    if (!r.ok) { msg = "Couldn't make the link. Try again."; return render(); }
+    moveFor = b.dataset.move; moveUrl = new URL(`tourney.html?t=${r.code}&p=${b.dataset.move}&k=${r.token}`, location.href).href; render();
+  });
+  on("copyMove", () => { navigator.clipboard?.writeText(moveUrl); $("#copyMove").textContent = "Copied ✓"; });
+  document.querySelectorAll("[data-del]").forEach((b) => b.onclick = async () => {
+    const key = "del" + b.dataset.del;
+    if (sure !== key) { sure = key; render(); setTimeout(() => { if (sure === key) { sure = ""; render(); } }, 4000); return; }
+    sure = ""; const r = await rpc("tt_remove_player", { p_pin: pin, p_player: b.dataset.del }).catch(() => ({}));
+    msg = r.ok ? "Player removed. They can join again with the same name." : "Couldn't remove them. Try again."; await load();
+  });
   on("setCode", async () => {
     const c = await rpc("tt_set_code", { p_pin: pin, p_tt: ttId, p_code: $("#codeNew").value }).catch(() => ({}));
     msg = c.ok ? `Code changed to ${c.code}. Share the new link.` : codeErr(c.error); await load();

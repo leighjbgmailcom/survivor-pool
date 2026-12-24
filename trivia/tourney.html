@@ -22,6 +22,11 @@ const main = $("#main"), statusEl = $("#status");
 const params = new URLSearchParams(location.search);
 let code = (params.get("t") || store.get("tt-last") || "").toUpperCase().trim();
 let me = code ? store.get("tt-" + code) : null;
+// A move link from the host (?p=<player>&k=<key>) signs this device in as that player, points and all.
+if (code && params.get("p") && params.get("k")) {
+  me = { player_id: params.get("p"), token: params.get("k"), name: "" }; store.set("tt-" + code, me); store.del("tt-picks-" + code);
+  history.replaceState(null, "", "?t=" + code);
+}
 let S = null, off = 0, cur = "", msg = "", busy = false, sending = Promise.resolve();
 let picks = store.get("tt-picks-" + code) || {};      // what I tapped: round|movie|step → choice
 let doneShown = 0;                                      // movie whose result card is up
