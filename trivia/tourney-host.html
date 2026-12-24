@@ -54,7 +54,7 @@ const fromLink = new URLSearchParams(location.search).get("tt");
 if (fromLink && /^[0-9a-f-]{36}$/i.test(fromLink)) { ttId = fromLink; store.set("tt-host-id", ttId); }
 // Answers are hidden unless you ask for them, so you can check the questions and still play.
 let showAns = !!store.get("tt-show-answers");
-let moveFor = "", moveUrl = "";
+let moveFor = "", moveUrl = "", renameFor = "";
 const marquee = (inner) => `<div class="marquee">${inner}</div>`;
 const at = (d) => new Date(d).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const pad = (n) => String(n).padStart(2, "0");
@@ -117,11 +117,11 @@ function playersCard() {
   }
   return `<div class="card"><h2>Players (${P.length})</h2>${sum}
     <div class="tablewrap"><table class="prog"><thead><tr><th>#</th><th class="nm">Name</th>${R.map((r) => `<th class="${r.round === cur ? "now" : ""}">${at(Date.parse(T.first_at) + (r.round - 1) * T.round_minutes * 60000)}</th>`).join("")}<th>Total</th><th></th></tr></thead>
-    <tbody>${P.map((p, i) => `<tr><td>${i + 1}</td><td class="nm">${esc(p.name)}</td>${R.map((r) => cell(p, r)).join("")}<td class="tot">${p.score.toLocaleString()}</td>
-      <td class="acts"><button class="link-btn" data-move="${p.id}">Move</button> <button class="link-btn danger" data-del="${p.id}">${sure === "del" + p.id ? "Tap again" : "Remove"}</button></td></tr>
+    <tbody>${P.map((p, i) => `<tr><td>${i + 1}</td><td class="nm">${renameFor === p.id ? `<span class="row tight" style="margin:0"><input id="renameIn" maxlength="20" value="${esc(p.name)}"><button class="btn ghost" id="renameSave" type="button">Save</button></span>` : esc(p.name)}</td>${R.map((r) => cell(p, r)).join("")}<td class="tot">${p.score.toLocaleString()}</td>
+      <td class="acts"><button class="link-btn" data-ren="${p.id}">Rename</button> <button class="link-btn" data-move="${p.id}">Move</button> <button class="link-btn danger" data-del="${p.id}">${sure === "del" + p.id ? "Tap again" : "Remove"}</button></td></tr>
       ${moveFor === p.id && moveUrl ? `<tr class="moverow"><td colspan="${R.length + 4}">Send this link to <b>${esc(p.name)}</b>. Opening it signs them in on the new screen with their points; the old screen stops working.
         <div class="row tight"><input readonly value="${esc(moveUrl)}" id="moveUrl"><button class="btn ghost" id="copyMove" type="button">Copy</button></div></td></tr>` : ""}`).join("")}</tbody></table></div>
-    <p class="note"><b>Locked out on another screen?</b> Tap <b>Move</b> and send them the link: they keep their name and points. <b>Remove</b> takes a player out completely (their points too), so they can join again with the same name.</p>
+    <p class="note"><b>Locked out on another screen?</b> Tap <b>Move</b> and send them the link: they keep their name and points. <b>Rename</b> changes the name on the leaderboard and keeps their points. <b>Remove</b> takes a player out completely (their points too), so they can join again with the same name.</p>
     <p class="note">✓ = played every movie that hour (with points) · 2/5 = partway · live totals include the hour in progress. Players only see standings when each hour ends.</p></div>`;
 }
 function roundCard(r) {
@@ -162,7 +162,7 @@ function endNote() {
 }
 
 function render() {
-  const k = JSON.stringify([!!pin, ttId, T && { ...T, now: 0 }, msg, busy, sure, showAns, moveFor, moveUrl]);
+  const k = JSON.stringify([!!pin, ttId, T && { ...T, now: 0 }, msg, busy, sure, showAns, moveFor, moveUrl, renameFor]);
   if (k === cur) return;
   const keep = {}; document.querySelectorAll("input,select").forEach((e) => { if (e.id) keep[e.id] = e.value; });
   cur = k; main.innerHTML = view();
@@ -189,6 +189,14 @@ function bind() {
     if (!r.ok) { msg = "Couldn't make the link. Try again."; return render(); }
     moveFor = b.dataset.move; moveUrl = new URL(`tourney.html?t=${r.code}&p=${b.dataset.move}&k=${r.token}`, location.href).href; render();
   });
+  document.querySelectorAll("[data-ren]").forEach((b) => b.onclick = () => { renameFor = renameFor === b.dataset.ren ? "" : b.dataset.ren; render(); $("#renameIn")?.focus(); });
+  const saveName = async () => {
+    const r = await rpc("tt_rename_player", { p_pin: pin, p_player: renameFor, p_name: $("#renameIn").value }).catch(() => ({}));
+    msg = r.ok ? `Renamed to ${r.name}.` : r.error === "name_taken" ? "Someone already has that name." : r.error === "bad_name" ? "Use 1 to 20 characters." : "Couldn't rename. Try again.";
+    if (r.ok) renameFor = ""; await load();
+  };
+  on("renameSave", saveName);
+  $("#renameIn")?.addEventListener("keydown", (e) => { if (e.key === "Enter") saveName(); if (e.key === "Escape") { renameFor = ""; render(); } });
   on("copyMove", () => { navigator.clipboard?.writeText(moveUrl); $("#copyMove").textContent = "Copied ✓"; });
   document.querySelectorAll("[data-del]").forEach((b) => b.onclick = async () => {
     const key = "del" + b.dataset.del;
