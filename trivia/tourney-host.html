@@ -28,19 +28,26 @@
 <header class="top"><div class="brand mq">Tournament day · Host</div><a class="pill" href="host.html">Live game ↗</a></header>
 <main id="main"><div class="marquee"><div class="quote">Rolling the film…</div></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="common.js?v=14"></script>
+<script src="common.js?v=15"></script>
 <script>
 {
 // Set up a tournament day: sign-up, then a new set of movies each hour, final results at the end.
 // Questions for every hour are written ahead so you can check them; nothing needs this page open during the day.
 const main = $("#main");
 let pin = store.get("trivia-host-pin"), ttId = store.get("tt-host-id"), T = null, msg = "", busy = "", sure = "", cur = "";
+// A link with ?tt=<id> opens that tournament on this device.
+const fromLink = new URLSearchParams(location.search).get("tt");
+if (fromLink && /^[0-9a-f-]{36}$/i.test(fromLink)) { ttId = fromLink; store.set("tt-host-id", ttId); }
+// Answers are hidden unless you ask for them, so you can check the questions and still play.
+let showAns = !!store.get("tt-show-answers");
 const marquee = (inner) => `<div class="marquee">${inner}</div>`;
 const at = (d) => new Date(d).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const pad = (n) => String(n).padStart(2, "0");
 const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const modeSel = (id, v) => `<select id="${id}">${MODES.map(([k, l]) => `<option value="${k}" ${k === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
-const DEFAULT_MODES = ["quote", "poster", "emoji", "scene", "mix", "quote", "poster", "emoji", "scene", "mix"];
+const DEFAULT_MODES = ["quote", "poster", "song", "emoji", "mix", "scene", "quote", "poster", "song", "mix"];
+const HOLIDAY = "Christmas and the holiday season (Hanukkah, Kwanzaa, New Year's)";
+const hostLink = () => new URL("tourney-host.html?tt=" + ttId, location.href).href;
 const link = () => new URL("tourney.html?t=" + T.code, location.href).href;
 
 async function load() {
@@ -68,6 +75,7 @@ function view() {
       <p class="note">Players open the link, pick a name, and come back each hour. Every hour's movies open and close by themselves on the clock, so this page doesn't need to stay open.</p>
       ${missing ? `<div class="row"><button class="btn" id="writeAll" ${busy ? "disabled" : ""}>${busy === "all" ? "Writing questions…" : `Write questions for ${missing} hour${missing > 1 ? "s" : ""}`}</button></div>` : `<p class="pill">All hours have questions ✓</p>`}
       <p class="err">${esc(msg)}</p>`) +
+    `<div class="row"><label class="check"><input type="checkbox" id="showAns" ${showAns ? "checked" : ""}> Show the right answers</label></div>` +
     `<div class="rounds">${T.round_list.map(roundCard).join("")}</div>` +
     `<div class="card"><h2>Players (${T.players.length})</h2>${T.players.length ? `<ol class="plist">${ranked(T.players).map((p) => `<li>${esc(p.name)} · ${p.score}</li>`).join("")}</ol><p class="note">Live totals, including the hour in progress (players only see standings once each hour ends).</p>` : `<p class="note">Nobody yet.</p>`}</div>
     <div class="row"><button class="btn ghost" id="newT">${sure === "new" ? "Tap again to set up another" : "Set up another tournament"}</button></div>`;
@@ -81,7 +89,8 @@ function roundCard(r) {
     ${started ? `<p class="note">${esc((MODES.find((m) => m[0] === r.mode) || [, r.mode])[1])}${r.theme ? ` · ${esc(r.theme)}` : ""}</p>` : `<div class="rset">${modeSel("mode" + r.round, r.mode)}<input id="theme${r.round}" maxlength="120" placeholder="Theme (optional), e.g. Christmas" value="${esc(r.theme || "")}">
       <button class="btn ghost" data-write="${r.round}" ${busy ? "disabled" : ""}>${busy === "r" + r.round ? "Writing…" : r.ready ? "Write new questions" : "Write questions"}</button></div>`}
     ${qs.map((q, i) => `<div class="qa"><div class="clue-line">${i + 1}. ${q.kind && q.kind !== "quote" ? `<span class="pill">${esc(KIND_LABEL[q.kind])}</span> ${esc(q.quote)}` : `“${esc(q.quote)}”`}</div>
-      <div class="ans"><b>${esc(q.options[q.answer])}</b> · ${esc(q.actors[q.actorAnswer])}${q.who ? ` as ${esc(q.who)}` : ""} · ${esc(q.years[q.yearAnswer])}</div>
+      ${showAns ? `<div class="ans"><b>${esc(q.options[q.answer])}</b> · ${esc(q.actors[q.actorAnswer])}${q.who ? ` as ${esc(q.who)}` : ""} · ${esc(q.years[q.yearAnswer])}</div>`
+        : ""}
       ${started ? "" : `<div class="row" style="justify-content:flex-start;margin-top:8px">${busy === `q${r.round}-${i}` ? `<span class="pill">Claude is writing a new one…</span>` : `<button class="btn ghost" style="min-height:36px;padding:4px 14px;font-size:13px" data-rep="${r.round}-${i}" ${busy ? "disabled" : ""}>${sure === `${r.round}-${i}` ? "Tap again to replace it" : "Replace this one"}</button>`}</div>`}</div>`).join("")}
   </section>`;
 }
@@ -99,7 +108,7 @@ function newForm() {
     <div class="row"><button class="btn" id="create" ${busy ? "disabled" : ""}>Create the tournament</button></div><p class="err">${esc(msg)}</p>`);
 }
 function roundRows(n) {
-  return Array.from({ length: n }, (_, i) => `<div class="rset"><b style="align-self:center">Hour ${i + 1}</b>${modeSel("nmode" + (i + 1), DEFAULT_MODES[i])}<input id="ntheme${i + 1}" maxlength="120" placeholder="Theme (optional)"></div>`).join("");
+  return Array.from({ length: n }, (_, i) => `<div class="rset"><b style="align-self:center">Hour ${i + 1}</b>${modeSel("nmode" + (i + 1), DEFAULT_MODES[i])}<input id="ntheme${i + 1}" maxlength="120" placeholder="Theme (optional)" value="${esc(HOLIDAY)}"></div>`).join("");
 }
 function endNote() {
   const el = $("#endNote"); if (!el) return;
@@ -109,7 +118,7 @@ function endNote() {
 }
 
 function render() {
-  const k = JSON.stringify([!!pin, ttId, T && { ...T, now: 0 }, msg, busy, sure]);
+  const k = JSON.stringify([!!pin, ttId, T && { ...T, now: 0 }, msg, busy, sure, showAns]);
   if (k === cur) return;
   const keep = {}; document.querySelectorAll("input,select").forEach((e) => { if (e.id) keep[e.id] = e.value; });
   cur = k; main.innerHTML = view();
@@ -128,6 +137,7 @@ function bind() {
   $("#rounds")?.addEventListener("input", (e) => { const n = Math.min(10, Math.max(1, +e.target.value || 1)); $("#rlist").innerHTML = roundRows(n); endNote(); });
   $("#first")?.addEventListener("input", endNote);
   on("create", create);
+  $("#showAns")?.addEventListener("change", (e) => { showAns = e.target.checked; store.set("tt-show-answers", showAns); render(); });
   on("copy", () => { navigator.clipboard?.writeText(link()); $("#copy").textContent = "Copied ✓"; });
   on("writeAll", writeAll);
   on("newT", () => { if (sure !== "new") { sure = "new"; render(); setTimeout(() => { if (sure === "new") { sure = ""; render(); } }, 4000); return; }

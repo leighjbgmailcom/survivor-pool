@@ -58,7 +58,7 @@ Deno.serve(async (req) => {
   const theme = String(body.theme || "").slice(0, 120).replace(/[\r\n]+/g, " ");
   const replaceAt = Number.isInteger(body.replace) ? Number(body.replace) : -1; // replace one question, before the game starts
   const rounds = replaceAt >= 0 ? 1 : Math.min(10, Math.max(1, Number(body.rounds) || 5));
-  const MODES = ["quote", "poster", "emoji", "scene", "mix"];
+  const MODES = ["quote", "poster", "emoji", "scene", "song", "mix"];
   const mode = MODES.includes(String(body.mode)) ? String(body.mode) : "quote";
   // A tournament round instead of a live game: same writer, saved to that round.
   const tourney = String(body.tourney || ""), tRound = Number(body.round) || 0;
@@ -78,6 +78,7 @@ Deno.serve(async (req) => {
     quote: `"kind": "quote". "clue": a famous line spoken in the movie. It must NOT contain the movie's title or most of its words (for example, "I am Iron Man" is not allowed for Iron Man). Use only short, famous catchphrases that are widely quoted, 15 words or fewer, and only ones you are certain come from that movie and that character. Only lines clearly said by one character. No song lyrics. "actor" = the actor who says the line; "who" = that character.`,
     poster: `"kind": "poster". "clue": describe the movie's best-known poster in your own words, in one or two sentences (under 30 words): what is pictured, the setting, colours and poses. Don't name the movie, any actor or character, and don't quote any text from the poster. "actor" = the movie's lead actor; "who" = their character.`,
     emoji: `"kind": "emoji". "clue": 3 to 6 emoji that hint at the plot or most famous moments. Emoji only, no letters, numbers or words. "actor" = the movie's lead actor; "who" = their character.`,
+    song: `"kind": "song". "clue": a well-known song from the movie (its theme song or a famous song that plays in it), written as: The song "<song title>" by <performer>. Then, in a few of your own words, when it plays (for example "heard over the opening credits"). NEVER quote any lyrics. The song title must not contain the movie's title. "actor" = the movie's lead actor (not the singer, unless they star in it); "who" = their character.`,
     scene: `"kind": "scene". "clue": one sentence (under 25 words) describing the movie's most iconic scene in your own words, without naming the movie, actors or characters. "actor" = the actor at the centre of that scene; "who" = their character.`,
   };
   const clueRule = mode === "mix"
@@ -103,7 +104,7 @@ Reply only by calling the save_questions tool, once, with all of them. Don't wri
       type: "object", required: ["questions"],
       properties: { questions: { type: "array", items: { type: "object",
         required: ["kind", "clue", "movie", "wrongMovies", "actor", "wrongActors", "who", "year", "fact"],
-        properties: { kind: { type: "string", enum: ["quote", "poster", "emoji", "scene"] }, clue: str, movie: str, wrongMovies: list3, actor: str, wrongActors: list3, who: str, year: { type: "integer" }, fact: str } } } },
+        properties: { kind: { type: "string", enum: ["quote", "poster", "emoji", "scene", "song"] }, clue: str, movie: str, wrongMovies: list3, actor: str, wrongActors: list3, who: str, year: { type: "integer" }, fact: str } } } },
     },
   };
 
@@ -201,7 +202,7 @@ Reply only by calling the save_questions tool, once, with all of them. Don't wri
     const real = (x: unknown) => typeof x === "string" && x.trim().length >= 2 && !/^(x|a|n\/a|none|unknown|tbd|\.\.\.)$/i.test(x.trim());
     const build = (raw: Raw): Q | null => {
       raw.quote = raw.clue ?? raw.quote;
-      const kind = ["quote", "poster", "emoji", "scene"].includes(String(raw.kind)) ? String(raw.kind) : "quote";
+      const kind = ["quote", "poster", "emoji", "scene", "song"].includes(String(raw.kind)) ? String(raw.kind) : "quote";
       if (mode !== "mix" && kind !== mode) return null;
       if (kind === "emoji" && /[A-Za-z0-9]/.test(raw.quote || "")) return null;
       if (/no wait|wrong (monster|movie)|actually:|try this:/i.test(raw.quote || "")) return null; // Claude second-guessing itself inside the clue
