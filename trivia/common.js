@@ -14,12 +14,23 @@ const PARTS = ["Which movie is it from?", "Who said it?", "What year did it come
 const BONUS_NOTE = "Points for each right answer (faster = more), plus a bonus: 250 for two right, 750 for all three.";
 const PART_SHORT = ["The movie", "Who said it", "The year"];
 const MODES = [["quote", "Famous quote"], ["poster", "Poster (described)"], ["emoji", "Emoji clue"], ["scene", "Famous scene"], ["song", "Movie song"], ["mix", "Mix it up"]];
+// Pop culture rounds (written ahead, not by the movie writer): what each of the three answers asks.
+const POP = {
+  music:  { name: "Hit songs", clue: "Name that song", ask: ["Which song is it?", "Who recorded it?", "What year did it come out?"], short: ["The song", "The artist", "The year"] },
+  tv:     { name: "TV shows", clue: "Name that show", ask: ["Which show is it?", "Who starred in it?", "What year did it premiere?"], short: ["The show", "The star", "The year"] },
+  canada: { name: "Canadian favourites", clue: "Canadian favourite", ask: ["What is it?", "Which name goes with it?", "What year did it happen or start?"], short: ["What it is", "The name", "The year"] },
+  fad:    { name: "Fads and gadgets", clue: "Fad or gadget", ask: ["What is it?", "Which company made it?", "What year did it launch?"], short: ["What it is", "The company", "The year"] },
+  moment: { name: "Big moments", clue: "Big moment", ask: ["What was it?", "Who was at the centre of it?", "What year did it happen?"], short: ["The moment", "The person", "The year"] },
+  party:  { name: "New Year's party mix" },
+};
+const modeLabel = (m) => POP[m]?.name || (MODES.find((x) => x[0] === m) || ["", m])[1];
+const partShorts = (kind) => POP[kind]?.short || ["The movie", whoLabel(kind), "The year"];
 const KIND_LABEL = { quote: "The line", poster: "The poster", emoji: "Emoji clue", scene: "Famous scene", song: "The song" };
-const partLabel = (n, kind) => (n === 1 && kind && kind !== "quote" ? (kind === "scene" ? "Who's in that scene?" : "Who starred in it?") : PARTS[n]);
+const partLabel = (n, kind) => POP[kind]?.ask ? POP[kind].ask[n] : (n === 1 && kind && kind !== "quote" ? (kind === "scene" ? "Who's in that scene?" : "Who starred in it?") : PARTS[n]);
 const whoLabel = (kind) => (kind && kind !== "quote" ? "The star" : "Who said it");
 function clueHTML(q) {
   const k = q.kind || "quote";
-  const label = k === "quote" ? "" : `<div class="clue-kind">${KIND_LABEL[k]}</div>`;
+  const label = k === "quote" ? "" : `<div class="clue-kind">${POP[k]?.clue || KIND_LABEL[k]}</div>`;
   if (k === "emoji") return label + `<div class="quote emoji">${esc(q.quote)}</div>`;
   if (k === "quote") return `<div class="quote">“${esc(q.quote)}”</div>`;
   return label + `<div class="quote desc">${esc(q.quote)}</div>`;
@@ -119,11 +130,10 @@ function watchGame(gameId, onGame, onPlayers) {
   return () => { stopped = true; clearInterval(t); sb.removeChannel(ch); };
 }
 
-// Holiday touch, Dec 1 – Jan 6 only: a sprig of holly and one of mistletoe in the bottom corners,
+// Holiday touch, Dec 1–26 (season.js decides): a sprig of holly and one of mistletoe in the bottom corners,
 // swaying a little with berries that shimmer. Purely decorative: behind the content, no clicks, still for reduced motion.
 (function holidayDecor() {
-  const d = new Date(), m = d.getMonth(), day = d.getDate();
-  if (!((m === 11) || (m === 0 && day <= 6)) || new URLSearchParams(location.search).has("nodecor")) return;
+  if (!document.documentElement.classList.contains("holly") || new URLSearchParams(location.search).has("nodecor")) return;
   const leaf = (t) => `<path transform="${t}" d="M0 0 C6 -4 10 -2 13 -7 C14 -2 18 0 22 -2 C21 2 24 6 28 7 C24 9 23 13 24 17 C20 15 16 17 13 20 C12 16 8 14 3 15 C5 11 3 6 0 0 Z" fill="url(#hl)" stroke="#0d3b22" stroke-width="1"/>`;
   const holly = `<svg viewBox="0 0 120 90" aria-hidden="true"><defs><linearGradient id="hl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3f9a5c"/><stop offset="1" stop-color="#17583a"/></linearGradient>
     <radialGradient id="hb" cx=".35" cy=".35" r=".7"><stop offset="0" stop-color="#ff8a8a"/><stop offset=".45" stop-color="#d8182f"/><stop offset="1" stop-color="#7d0614"/></radialGradient></defs>
@@ -142,6 +152,34 @@ function watchGame(gameId, onGame, onPlayers) {
     const a = document.createElement("div"); a.className = "decor decor-l"; a.innerHTML = holly;
     const b = document.createElement("div"); b.className = "decor decor-r"; b.innerHTML = mist;
     document.body.append(a, b);
+  };
+  document.body ? add() : addEventListener("DOMContentLoaded", add);
+})();
+
+// New Year's touch, Dec 27 – Jan 6: fireworks up top, champagne flutes and a clock about to strike midnight
+// in the bottom corners. Same rules as the holly: behind the content, no clicks, still for reduced motion.
+(function newYearDecor() {
+  if (!document.documentElement.classList.contains("nye") || new URLSearchParams(location.search).has("nodecor")) return;
+  const burst = (x, y, r, col, delay) => `<g transform="translate(${x} ${y})"><g class="fw" style="animation-delay:${delay}s" stroke="${col}" fill="${col}" stroke-width="2.4" stroke-linecap="round">${
+    Array.from({ length: 14 }, (_, i) => { const a = (i / 14) * Math.PI * 2, k = i % 2 ? 0.72 : 1, p = (f) => `${(Math.cos(a) * r * f * k).toFixed(1)}`, s = (f) => `${(Math.sin(a) * r * f * k).toFixed(1)}`;
+      return `<line x1="${p(0.35)}" y1="${s(0.35)}" x2="${p(0.8)}" y2="${s(0.8)}"/><circle cx="${p(1)}" cy="${s(1)}" r="2.4" stroke="none"/>`; }).join("")}</g></g>`;
+  const sky = (list) => `<svg viewBox="0 0 300 300" aria-hidden="true">${list.map((b) => burst(...b)).join("")}</svg>`;
+  const flute = (t, cls) => `<g transform="${t}"><g class="${cls}"><path d="M-9 0 L-7 34 Q0 44 7 34 L9 0 Z" fill="#ffffff22" stroke="#e9eefc" stroke-width="1.6"/>
+    <path d="M-8.3 11 L-7 34 Q0 44 7 34 L8.3 11 Z" fill="#ffd971"/><path d="M0 41 V64 M-9 65 H9" stroke="#e9eefc" stroke-width="2" stroke-linecap="round"/>
+    <circle class="bub" cx="-2" cy="34" r="1.5" fill="#fff"/><circle class="bub b2" cx="2.5" cy="36" r="1.2" fill="#fff"/><circle class="bub b3" cx="0" cy="32" r="1.3" fill="#fff"/></g></g>`;
+  const toast = `<svg viewBox="0 0 120 90" aria-hidden="true">${flute("translate(43 17) rotate(14)", "clink")}${flute("translate(77 17) rotate(-14)", "clink c2")}
+    <path class="spark" d="M60 0 l2 6 6 2 -6 2 -2 6 -2 -6 -6 -2 6 -2z" fill="#fff6c8"/></svg>`;
+  const clock = `<svg viewBox="0 0 120 90" aria-hidden="true"><circle cx="60" cy="46" r="38" fill="#0b1238" stroke="#ffd15c" stroke-width="4"/>${
+    Array.from({ length: 12 }, (_, i) => `<path d="M60 14 v${i % 3 ? 4 : 8}" transform="rotate(${i * 30} 60 46)" stroke="#e9eefc" stroke-width="${i % 3 ? 1.6 : 3}"/>`).join("")}
+    <path d="M60 46 V27" transform="rotate(-3 60 46)" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M60 46 V20" transform="rotate(-20 60 46)" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+    <path class="sec" d="M60 52 V18" stroke="#ff79b0" stroke-width="1.6" stroke-linecap="round"/><circle cx="60" cy="46" r="3.4" fill="#ffd15c"/></svg>`;
+  const add = () => {
+    const put = (cls, html) => { const e = document.createElement("div"); e.className = cls; e.setAttribute("aria-hidden", "true"); e.innerHTML = html; document.body.append(e); };
+    put("sky sky-l", sky([[95, 95, 78, "#ffd15c", 0], [215, 200, 52, "#ff79b0", -1.7]]));
+    put("sky sky-r", sky([[205, 90, 72, "#7fd8ff", -2.6], [85, 205, 56, "#c9b6ff", -0.9]]));
+    put("decor decor-l", toast); put("decor decor-r", clock);
+    const top = document.querySelector("header.top");
+    if (top) { const b = document.createElement("div"); b.className = "nybanner"; b.textContent = `Happy New Year ${window.NEW_YEAR}!`; top.after(b); }
   };
   document.body ? add() : addEventListener("DOMContentLoaded", add);
 })();

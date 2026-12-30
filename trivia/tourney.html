@@ -3,21 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Name That Movie · Tournament</title>
+<title>Trivia Tournament</title>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="trivia.css?v=15">
+<script src="season.js?v=1"></script>
+<link rel="stylesheet" href="trivia.css?v=16">
 </head>
 <body>
-<header class="top"><div class="brand mq">Name That Movie: Tournament</div><div class="pill" id="status">Connecting…</div></header>
+<header class="top"><div class="brand mq">Trivia Tournament</div><div class="pill" id="status">Connecting…</div></header>
 <main id="main"><div class="marquee"><div class="quote">Rolling the film…</div></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="common.js?v=16"></script>
+<script src="common.js?v=17"></script>
 <script>
 {
-// Tournament day: one set of movies each hour, played whenever you like within the hour.
-// Your score shows as soon as you finish; standings and the answers post when the hour ends.
+// Tournament day: one set of questions each round, played whenever you like while the round is open.
+// Your score shows as soon as you finish; standings and the answers post when the round ends.
 const main = $("#main"), statusEl = $("#status");
 const params = new URLSearchParams(location.search);
 let code = (params.get("t") || store.get("tt-last") || "").toUpperCase().trim();
@@ -33,7 +34,7 @@ let doneShown = 0;                                      // movie whose result ca
 const marquee = (inner) => `<div class="marquee">${inner}</div>`;
 const now = () => Date.now() + off;
 const at = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-const modeName = (m) => (MODES.find((x) => x[0] === m) || ["", m])[1];
+const modeName = modeLabel;
 const roundStart = (n) => Date.parse(S.first_at) + (n - 1) * S.round_minutes * 60000;
 const until = (ms) => { const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
   return h ? `${h} h ${m} min` : m ? `${m} min` : `${s % 60} s`; };
@@ -48,6 +49,7 @@ async function load() {
     if (S.error) { msg = S.error === "no_tourney" ? "No tournament with that code." : "Something went wrong."; S = null; store.del("tt-last"); code = ""; }
     else { store.set("tt-last", code); if (me && !S.me) { store.del("tt-" + code); me = null; } }
     statusEl.textContent = S ? `${S.players} playing` : "Not joined";
+    if (S) document.querySelector(".brand").textContent = document.title = S.title;
   } catch { statusEl.textContent = "Reconnecting…"; }
   render();
 }
@@ -64,25 +66,25 @@ const myStep = (a) => { let st = 1; while (st <= 3 && picks[pkey(S.round.no, a.m
 function schedule() {
   return `<ol class="sched">${S.schedule.filter((r) => r.round <= S.rounds).map((r) => {
     const st = roundStart(r.round), state = S.current > r.round ? "done" : S.current === r.round ? "now" : "";
-    return `<li class="${state}"><b>${at(new Date(st))}</b> <span>Hour ${r.round}: ${esc(modeName(r.mode))}${r.theme ? ` · ${esc(r.theme)}` : ""}</span>${state === "done" ? " ✓" : state === "now" ? ` <i class="pill">on now</i>` : ""}</li>`; }).join("")}
+    return `<li class="${state}"><b>${at(new Date(st))}</b> <span>Round ${r.round}: ${esc(modeName(r.mode))}${r.theme ? ` · ${esc(r.theme)}` : ""}</span>${state === "done" ? " ✓" : state === "now" ? ` <i class="pill">on now</i>` : ""}</li>`; }).join("")}
     <li class="${S.current > S.rounds ? "done" : ""}"><b>${at(new Date(roundStart(S.rounds + 1)))}</b> <span>Final results</span></li></ol>`;
 }
 function boardBlock(title) {
   if (!S.closed) return "";
   const players = S.board.map((p) => ({ ...p, last_parts: [p.hour] }));
-  return `<div class="card"><h2>${title}</h2><div id="board"></div><p class="note">The number beside each name is what they scored in hour ${S.closed}.</p></div>`;
+  return `<div class="card"><h2>${title}</h2><div id="board"></div><p class="note">The number beside each name is what they scored in round ${S.closed}.</p></div>`;
 }
 function revealBlock() {
   const rv = S.reveal; if (!rv || !rv.movies.length) return "";
-  return `<details class="card reveal"><summary>Hour ${rv.no} answers · you scored ${rv.my_points}</summary>${rv.movies.map((m) => {
-    const labels = ["The movie", whoLabel(m.kind), "The year"];
-    return `<div class="rv"><div class="kick">Movie ${m.movie}</div>${clueHTML({ quote: m.quote, kind: m.kind })}
+  return `<details class="card reveal"><summary>Round ${rv.no} answers · you scored ${rv.my_points}</summary>${rv.movies.map((m) => {
+    const labels = partShorts(m.kind);
+    return `<div class="rv"><div class="kick">Question ${m.movie}</div>${clueHTML({ quote: m.quote, kind: m.kind })}
       <div class="answers">${labels.map((l, i) => { const p = m.picked.find((x) => x.step === i + 1);
         return `<div class="${p?.right ? "ok" : "no"}"><span>${p?.right ? "✓" : "✗"} ${l}</span><b>${esc(m.answers[i])}${i === 1 && m.who ? ` <em>as ${esc(m.who)}</em>` : ""}</b>${p?.right && p.points ? `<i class="pts">+${p.points}</i>` : ""}${p && !p.right ? `<small>you said ${esc(p.text)}</small>` : !p ? `<small>no answer</small>` : ""}</div>`; }).join("")}</div>
       ${m.fact ? `<p class="fact">${esc(m.fact)}</p>` : ""}</div>`; }).join("")}</details>`;
 }
 function myHourBlock(r, final) {
-  const rows = r.mine.map((m) => `<li><span>Movie ${m.movie}</span><b>${[0, 1, 2].map((i) => (m.right[i] === true ? "✓" : "✗")).join(" ")}</b><i>${m.points ? "+" + m.points : ""}</i></li>`).join("");
+  const rows = r.mine.map((m) => `<li><span>Question ${m.movie}</span><b>${[0, 1, 2].map((i) => (m.right[i] === true ? "✓" : "✗")).join(" ")}</b><i>${m.points ? "+" + m.points : ""}</i></li>`).join("");
   return `<ul class="mine">${rows}</ul>${final ? "" : ""}`;
 }
 
@@ -93,15 +95,15 @@ function view() {
   if (!me) {
     if (S.current > S.rounds) return marquee(`<div class="kick">${esc(S.title)}</div><h1 class="big">That's a wrap</h1>`) + boardBlock("Final standings");
     return marquee(`<div class="kick">${esc(S.title)} · code ${esc(S.code)}</div><h1 class="big">Join the tournament</h1>
-      <p class="fact">A new set of 5 movies comes out each hour. Play them whenever you have a minute in that hour: 30 seconds a movie, three answers each (the movie, the actor, the year). Standings go up at the end of every hour.</p>
+      <p class="fact">A new set of 5 questions comes out every ${S.round_minutes} minutes. Play them whenever you have a minute before the next set: 30 seconds a question, three answers each (what it is, who goes with it, and the year). Standings go up at the end of every round.</p>
       <div class="field"><label for="uname">Your name on the leaderboard</label><input id="uname" maxlength="20" autocomplete="nickname"></div>
       <div class="row"><button class="btn" id="join" ${busy ? "disabled" : ""}>Join</button></div><p class="err">${esc(msg)}</p>`) +
-      `<div class="card"><h2>Today</h2>${schedule()}<p class="note">${S.players} signed up so far.</p></div>`;
+      `<div class="card"><h2>${new Date(S.first_at).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</h2>${schedule()}<p class="note">${S.players} signed up so far.</p></div>`;
   }
   const hi = `<p class="you">Playing as <b>${esc(S.me.name)}</b></p>`;
   if (S.current === 0) return marquee(`<div class="kick">${esc(S.title)}</div><h1 class="big">You're in!</h1>
-      <p class="fact">The first movies come out at ${at(S.first_at)} (in <span id="cd" data-to="${Date.parse(S.first_at)}"></span>). Keep this page handy; it updates by itself.</p>${hi}`) +
-      `<div class="card"><h2>Today</h2>${schedule()}<p class="note">${S.players} signed up so far. ${BONUS_NOTE}</p></div>`;
+      <p class="fact">The first questions come out at ${at(S.first_at)} (in <span id="cd" data-to="${Date.parse(S.first_at)}"></span>). Keep this page handy; it updates by itself.</p>${hi}`) +
+      `<div class="card"><h2>${new Date(S.first_at).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</h2>${schedule()}<p class="note">${S.players} signed up so far. ${BONUS_NOTE}</p></div>`;
   if (S.current > S.rounds) {
     const ranked_ = ranked(S.board), mine = ranked_.findIndex((p) => p.id === S.me.id);
     return marquee(`<div class="kick">${esc(S.title)}</div><h1 class="big">Final results</h1>${podiumHTML(S.board)}
@@ -112,28 +114,28 @@ function view() {
     const st = myStep(a);
     if (st <= 3) {
       const q = { ...a.q };
-      return marquee(`<div class="kick">Hour ${r.no} · movie ${a.movie} of ${r.movies}</div>${clueHTML(q)}<div class="bar"><i id="bar"></i></div>`) +
+      return marquee(`<div class="kick">Round ${r.no} · question ${a.movie} of ${r.movies}</div>${clueHTML(q)}<div class="bar"><i id="bar"></i></div>`) +
         `<div class="card"><h2>${st} of 3 · ${partLabel(st - 1, q.kind)}</h2>${optsHTML(q, { list: q.parts[st - 1] })}<p class="err" id="perr"></p>
          <div class="row"><span class="timer" id="timer"></span></div></div>`;
     }
   }
   const last = doneShown && r.mine.find((m) => m.movie === doneShown);
-  const top = last ? marquee(`<div class="kick">Hour ${r.no} · movie ${last.movie} of ${r.movies}</div>
+  const top = last ? marquee(`<div class="kick">Round ${r.no} · question ${last.movie} of ${r.movies}</div>
       <h1 class="big">${last.right.filter((x) => x).length === 3 ? "All three!" : `${last.right.filter((x) => x).length} of 3 right`}</h1>
       <p class="fact">${last.points ? `+${last.points} points${last.right.filter((x) => x).length >= 2 ? " plus a bonus" : ""}.` : "No points on that one."} The right answers go up at ${at(r.ends_at)}.</p>
-      ${r.next ? `<div class="row"><button class="btn" id="next">Next movie</button></div>` : ""}`) : "";
+      ${r.next ? `<div class="row"><button class="btn" id="next">Next question</button></div>` : ""}`) : "";
   if (r.next) {
-    if (last) return top + boardBlock(`Standings after hour ${S.closed}`) + revealBlock();
-    return marquee(`<div class="kick">${esc(S.title)} · hour ${r.no} of ${S.rounds}</div><h1 class="big">${r.mine.length ? "Pick up where you left off" : `Hour ${r.no} is open`}</h1>
-      <p class="fact">${esc(modeName(S.schedule[r.no - 1]?.mode))}${S.schedule[r.no - 1]?.theme ? ` · ${esc(S.schedule[r.no - 1].theme)}` : ""} · ${r.movies} movies · 30 seconds each. Play before ${at(r.ends_at)} (<span id="cd" data-to="${Date.parse(r.ends_at)}"></span> left).</p>
+    if (last) return top + boardBlock(`Standings after round ${S.closed}`) + revealBlock();
+    return marquee(`<div class="kick">${esc(S.title)} · round ${r.no} of ${S.rounds}</div><h1 class="big">${r.mine.length ? "Pick up where you left off" : `Round ${r.no} is open`}</h1>
+      <p class="fact">${esc(modeName(S.schedule[r.no - 1]?.mode))}${S.schedule[r.no - 1]?.theme ? ` · ${esc(S.schedule[r.no - 1].theme)}` : ""} · ${r.movies} questions · 30 seconds each. Play before ${at(r.ends_at)} (<span id="cd" data-to="${Date.parse(r.ends_at)}"></span> left).</p>
       ${r.mine.length ? myHourBlock(r) : ""}
-      <div class="row"><button class="btn" id="next" ${busy ? "disabled" : ""}>${r.mine.length ? `Start movie ${r.next}` : "Start"}</button></div><p class="err">${esc(msg)}</p>${hi}`) +
-      boardBlock(`Standings after hour ${S.closed}`) + revealBlock();
+      <div class="row"><button class="btn" id="next" ${busy ? "disabled" : ""}>${r.mine.length ? `Start question ${r.next}` : "Start"}</button></div><p class="err">${esc(msg)}</p>${hi}`) +
+      boardBlock(`Standings after round ${S.closed}`) + revealBlock();
   }
-  return marquee(`<div class="kick">Hour ${r.no} done</div><h1 class="big">You scored ${r.my_points}</h1>
+  return marquee(`<div class="kick">Round ${r.no} done</div><h1 class="big">You scored ${r.my_points}</h1>
       ${myHourBlock(r)}
-      <p class="fact">Standings and the right answers go up at ${at(r.ends_at)} (in <span id="cd" data-to="${Date.parse(r.ends_at)}"></span>). ${r.no < S.rounds ? `Then hour ${r.no + 1} opens.` : "That's the last hour: final results then!"}</p>${hi}`) +
-    boardBlock(`Standings after hour ${S.closed}`) + revealBlock();
+      <p class="fact">Standings and the right answers go up at ${at(r.ends_at)} (in <span id="cd" data-to="${Date.parse(r.ends_at)}"></span>). ${r.no < S.rounds ? `Then round ${r.no + 1} opens.` : "That's the last round: final results then!"}</p>${hi}`) +
+    boardBlock(`Standings after round ${S.closed}`) + revealBlock();
 }
 
 function render() {
@@ -180,8 +182,8 @@ async function next() {
   busy = true; doneShown = 0; msg = ""; render();
   try {
     const r = await rpc("tt_next", { p_player: me.player_id, p_token: me.token });
-    if (r.error === "closed") msg = "This hour has ended.";
-    else if (r.error === "no_questions") msg = "This hour's movies aren't ready yet. Try again in a minute.";
+    if (r.error === "closed") msg = "This round has ended.";
+    else if (r.error === "no_questions") msg = "This round's questions aren't ready yet. Try again in a minute.";
   } catch { msg = "Couldn't reach the game. Try again."; }
   busy = false; cur = ""; await load();
 }

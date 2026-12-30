@@ -123,7 +123,7 @@ main{max-width:1100px;margin:0 auto;padding:18px max(4vw,16px) 48px}
 details.reveal summary{cursor:pointer;font-weight:800;color:var(--gold);font-size:18px}
 details.reveal .rv{margin-top:16px;padding-top:12px;border-top:1px solid #fff2}
 details.reveal .quote{font-size:22px}
-/* Holiday decor (common.js adds it Dec 1 – Jan 6): bottom corners, behind everything */
+/* Holiday decor (season.js picks it by date): bottom corners, behind everything */
 .decor{position:fixed;bottom:4px;width:clamp(78px,11vw,150px);z-index:0;pointer-events:none;opacity:.92;filter:drop-shadow(0 3px 5px #0007)}
 .decor svg{display:block;width:100%;height:auto;overflow:visible}
 .decor-l{left:4px}
@@ -140,3 +140,26 @@ details.reveal .quote{font-size:22px}
 @keyframes twinkle{0%,60%,100%{opacity:0;transform:scale(.4)}75%{opacity:.95;transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.decor *{animation:none!important}}
 @media (max-width:560px){.decor{width:60px;opacity:.5}}
+
+/* New Year's look (html.nye, Dec 27 – Jan 6): midnight blue, champagne gold, silver */
+html.nye{--bg:#0a1036;--bg2:#1d2a6b;--ink:#f7f8ff;--dim:#c3cdf2;--gold:#ffd15c;--card:#070b26}
+html.nye body{background:radial-gradient(120% 80% at 50% 0%,var(--bg2),var(--bg) 60%,#050820)}
+html.nye .btn,html.nye .podium div,html.nye .board .gain.bonus,html.nye .answers .pts.bonus{color:#0a1036}
+html.nye .btn.ghost{color:var(--ink)}html.nye .btn.warn{color:#ffd0c9}
+html.nye .opt,html.nye .field input{color:#0a1036}
+html.nye .podium .p2{background:#dfe4f5}
+.nybanner{position:relative;z-index:1;text-align:center;font:400 clamp(22px,4.5vw,36px)/1.1 Limelight,Georgia,serif;margin:12px 16px 0;color:#ffd15c}
+.sky{position:fixed;top:0;width:clamp(150px,26vw,380px);z-index:0;pointer-events:none;opacity:.75}
+.sky svg{display:block;width:100%;height:auto}
+.sky-l{left:0}.sky-r{right:0}
+.fw{animation:burst 4.6s ease-out infinite}
+@keyframes burst{0%{transform:scale(.1);opacity:0}12%{opacity:1}45%{transform:scale(1);opacity:.95}75%,100%{transform:scale(1.08);opacity:0}}
+.clink{transform-origin:0 60px;animation:clink 5s ease-in-out infinite}.clink.c2{animation-name:clink2}
+@keyframes clink{0%,70%,100%{transform:rotate(0)}80%{transform:rotate(5deg)}}
+@keyframes clink2{0%,70%,100%{transform:rotate(0)}80%{transform:rotate(-5deg)}}
+.bub{animation:bub 2.4s linear infinite}.bub.b2{animation-delay:-.8s}.bub.b3{animation-delay:-1.6s}
+@keyframes bub{from{transform:translateY(0);opacity:.9}to{transform:translateY(-21px);opacity:0}}
+.sec{transform-origin:60px 46px;animation:sec 60s steps(60) infinite}
+@keyframes sec{to{transform:rotate(360deg)}}
+@media (max-width:560px){.sky{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.sky *,.decor *{animation:none!important}}

@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Name That Movie · Tournament host</title>
+<title>Trivia Tournament host</title>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="trivia.css?v=15">
+<script src="season.js?v=1"></script>
+<link rel="stylesheet" href="trivia.css?v=16">
 <style>
   main{max-width:900px}
   .rounds .card{text-align:left}
@@ -42,11 +43,11 @@
 <header class="top"><div class="brand mq">Tournament day · Host</div><a class="pill" href="host.html">Live game ↗</a></header>
 <main id="main"><div class="marquee"><div class="quote">Rolling the film…</div></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="common.js?v=16"></script>
+<script src="common.js?v=17"></script>
 <script>
 {
-// Set up a tournament day: sign-up, then a new set of movies each hour, final results at the end.
-// Questions for every hour are written ahead so you can check them; nothing needs this page open during the day.
+// Set up a tournament day: sign-up, then a new round on a timer, final results at the end.
+// Questions for every round are written ahead so you can check them; nothing needs this page open during the day.
 const main = $("#main");
 let pin = store.get("trivia-host-pin"), ttId = store.get("tt-host-id"), T = null, msg = "", busy = "", sure = "", cur = "";
 // A link with ?tt=<id> opens that tournament on this device.
@@ -83,19 +84,19 @@ function view() {
   if (!ttId) return newForm();
   if (!T) return marquee(`<div class="quote">Loading…</div>`);
   const nowRound = T.current, endAt = Date.parse(T.first_at) + T.rounds * T.round_minutes * 60000;
-  const phase = nowRound === 0 ? `Sign-up is open · first movies at ${at(T.first_at)}` : nowRound > T.rounds ? (T.ended_at ? `Ended early at ${at(T.ended_at)} · final results are up` : "Finished · final results are up") : `Hour ${nowRound} of ${T.rounds} is on`;
+  const phase = nowRound === 0 ? `Sign-up is open · first questions at ${at(T.first_at)}` : nowRound > T.rounds ? (T.ended_at ? `Ended early at ${at(T.ended_at)} · final results are up` : "Finished · final results are up") : `Round ${nowRound} of ${T.rounds} is on`;
   const naturalEnd = Date.parse(T.first_at) + (T.orig_rounds || T.rounds) * T.round_minutes * 60000;
   const endBtn = nowRound >= 1 && nowRound <= T.rounds
     ? `<div class="row"><button class="btn warn" id="endNow">${sure === "end" ? "Tap again: end now and post the final results" : "End the game now and show final results"}</button></div>
-       <p class="note">Hour ${nowRound} counts as the last hour: anyone partway keeps what they've scored. Later hours won't be played.</p>`
+       <p class="note">Round ${nowRound} counts as the last round: anyone partway keeps what they've scored. Later rounds won't be played.</p>`
     : T.ended_at && Date.now() < naturalEnd ? `<div class="row"><button class="btn ghost" id="reopen">${sure === "reopen" ? "Tap again to reopen" : "Oops, reopen the game"}</button></div>` : "";
   const missing = T.round_list.filter((r) => !r.ready && r.round > nowRound).length;
   return marquee(`<div class="kick">${esc(T.title)}</div><h1 class="big">Code ${esc(T.code)}</h1>
       <p class="fact">${esc(phase)}${T.ended_at ? "" : ` · final results at ${at(endAt)}`} · ${T.players.length} signed up</p>
       <div class="field"><label>Player link (post it in your Teams chat)</label><div class="row tight"><input id="plink" readonly value="${esc(link())}"><button class="btn ghost" id="copy" type="button">Copy</button></div></div>
       ${T.players.length ? "" : `<div class="field"><label for="codeNew">Change the code (before anyone joins)</label><div class="row tight"><input id="codeNew" maxlength="10" autocapitalize="characters" value="${esc(T.code)}"><button class="btn ghost" id="setCode" type="button">Save code</button></div></div>`}
-      <p class="note">Players open the link, pick a name, and come back each hour. Every hour's movies open and close by themselves on the clock, so this page doesn't need to stay open.</p>
-      ${missing ? `<div class="row"><button class="btn" id="writeAll" ${busy ? "disabled" : ""}>${busy === "all" ? "Writing questions…" : `Write questions for ${missing} hour${missing > 1 ? "s" : ""}`}</button></div>` : `<p class="pill">All hours have questions ✓</p>`}
+      <p class="note">Players open the link, pick a name, and come back each round. Every round's questions open and close by themselves on the clock, so this page doesn't need to stay open.</p>
+      ${missing ? `<div class="row"><button class="btn" id="writeAll" ${busy ? "disabled" : ""}>${busy === "all" ? "Writing questions…" : `Write questions for ${missing} round${missing > 1 ? "s" : ""}`}</button></div>` : `<p class="pill">All rounds have questions ✓</p>`}
       ${endBtn}<p class="err">${esc(msg)}</p>`) +
     `<div class="row"><label class="check"><input type="checkbox" id="showAns" ${showAns ? "checked" : ""}> Show the right answers</label></div>` +
     `<div class="rounds">${T.round_list.map(roundCard).join("")}</div>` +
@@ -103,7 +104,7 @@ function view() {
     `<div class="row"><button class="btn ghost" id="newT">${sure === "new" ? "Tap again to set up another" : "Set up another tournament"}</button></div>`;
 }
 
-// Who's playing and how far each person got in every hour (movies played of the hour's total, points).
+// Who's playing and how far each person got in every round (questions played of the round's total, points).
 function playersCard() {
   const P = ranked(T.players), R = T.round_list, cur = T.current;
   if (!P.length) return `<div class="card"><h2>Players (0)</h2><p class="note">Nobody yet. Share the player link.</p></div>`;
@@ -118,7 +119,7 @@ function playersCard() {
   if (cur >= 1 && cur <= T.rounds) {
     const r = R[cur - 1], all = total(r);
     const done = P.filter((p) => (p.progress?.[cur]?.movies || 0) >= all).length, part = P.filter((p) => { const n = p.progress?.[cur]?.movies || 0; return n > 0 && n < all; }).length;
-    sum = `<p class="fact">Hour ${cur} so far: <b>${done}</b> finished · <b>${part}</b> partway · <b>${P.length - done - part}</b> not started</p>`;
+    sum = `<p class="fact">Round ${cur} so far: <b>${done}</b> finished · <b>${part}</b> partway · <b>${P.length - done - part}</b> not started</p>`;
   }
   return `<div class="card"><h2>Players (${P.length})</h2>${sum}
     <div class="tablewrap"><table class="prog"><thead><tr><th>#</th><th class="nm">Name</th>${R.map((r) => `<th class="${r.round === cur ? "now" : ""}">${at(Date.parse(T.first_at) + (r.round - 1) * T.round_minutes * 60000)}</th>`).join("")}<th>Total</th><th></th></tr></thead>
@@ -127,44 +128,45 @@ function playersCard() {
       ${moveFor === p.id && moveUrl ? `<tr class="moverow"><td colspan="${R.length + 4}">Send this link to <b>${esc(p.name)}</b>. Opening it signs them in on the new screen with their points; the old screen stops working.
         <div class="row tight"><input readonly value="${esc(moveUrl)}" id="moveUrl"><button class="btn ghost" id="copyMove" type="button">Copy</button></div></td></tr>` : ""}`).join("")}</tbody></table></div>
     <p class="note"><b>Locked out on another screen?</b> Tap <b>Move</b> and send them the link: they keep their name and points. <b>Rename</b> changes the name on the leaderboard and keeps their points. <b>Remove</b> takes a player out completely (their points too), so they can join again with the same name.</p>
-    <p class="note">✓ = played every movie that hour (with points) · 2/5 = partway · live totals include the hour in progress. Players only see standings when each hour ends.</p></div>`;
+    <p class="note">✓ = played every question that round (with points) · 2/5 = partway · live totals include the round in progress. Players only see standings when each round ends.</p></div>`;
 }
 function roundCard(r) {
   const start = Date.parse(T.first_at) + (r.round - 1) * T.round_minutes * 60000, end = start + T.round_minutes * 60000;
-  const started = T.current >= r.round, qs = r.questions || [];
-  if (T.ended_at && r.round > T.rounds) return `<section class="card"><div class="rhead"><h2>Hour ${r.round}</h2><span class="pill">Not played (ended early)</span></div></section>`;
-  return `<section class="card"><div class="rhead"><h2>Hour ${r.round} · ${at(start)}–${at(end)}</h2>
-      <span class="pill">${started ? (T.current > r.round ? `Done · ${r.played} played` : `On now · ${r.played} played`) : r.ready ? `${qs.length} movies ready ✓` : "No questions yet"}</span></div>
-    ${started ? `<p class="note">${esc((MODES.find((m) => m[0] === r.mode) || [, r.mode])[1])}${r.theme ? ` · ${esc(r.theme)}` : ""}</p>` : `<div class="rset">${modeSel("mode" + r.round, r.mode)}<input id="theme${r.round}" maxlength="120" placeholder="Theme (optional), e.g. Christmas" value="${esc(r.theme || "")}">
+  const pop = !!POP[r.mode], started = T.current >= r.round, qs = r.questions || [];
+  if (T.ended_at && r.round > T.rounds) return `<section class="card"><div class="rhead"><h2>Round ${r.round}</h2><span class="pill">Not played (ended early)</span></div></section>`;
+  return `<section class="card"><div class="rhead"><h2>Round ${r.round} · ${at(start)}–${at(end)}</h2>
+      <span class="pill">${started ? (T.current > r.round ? `Done · ${r.played} played` : `On now · ${r.played} played`) : r.ready ? `${qs.length} questions ready ✓` : "No questions yet"}</span></div>
+    ${started || pop ? `<p class="note">${esc(modeLabel(r.mode))}${r.theme ? ` · ${esc(r.theme)}` : ""}${pop && !started ? " · written ahead" : ""}</p>` : `<div class="rset">${modeSel("mode" + r.round, r.mode)}<input id="theme${r.round}" maxlength="120" placeholder="Theme (optional), e.g. Christmas" value="${esc(r.theme || "")}">
       <button class="btn ghost" data-write="${r.round}" ${busy ? "disabled" : ""}>${busy === "r" + r.round ? "Writing…" : r.ready ? "Write new questions" : "Write questions"}</button></div>`}
-    ${qs.map((q, i) => `<div class="qa"><div class="clue-line">${i + 1}. ${q.kind && q.kind !== "quote" ? `<span class="pill">${esc(KIND_LABEL[q.kind])}</span> ${esc(q.quote)}` : `“${esc(q.quote)}”`}</div>
+    ${qs.map((q, i) => `<div class="qa"><div class="clue-line">${i + 1}. ${q.kind && q.kind !== "quote" ? `<span class="pill">${esc(POP[q.kind]?.clue || KIND_LABEL[q.kind])}</span> ${esc(q.quote)}` : `“${esc(q.quote)}”`}</div>
       ${showAns ? `<div class="ans"><b>${esc(q.options[q.answer])}</b> · ${esc(q.actors[q.actorAnswer])}${q.who ? ` as ${esc(q.who)}` : ""} · ${esc(q.years[q.yearAnswer])}</div>`
         : ""}
-      ${started ? "" : `<div class="row" style="justify-content:flex-start;margin-top:8px">${busy === `q${r.round}-${i}` ? `<span class="pill">Claude is writing a new one…</span>` : `<button class="btn ghost" style="min-height:36px;padding:4px 14px;font-size:13px" data-rep="${r.round}-${i}" ${busy ? "disabled" : ""}>${sure === `${r.round}-${i}` ? "Tap again to replace it" : "Replace this one"}</button>`}</div>`}</div>`).join("")}
+      ${started || pop ? "" : `<div class="row" style="justify-content:flex-start;margin-top:8px">${busy === `q${r.round}-${i}` ? `<span class="pill">Claude is writing a new one…</span>` : `<button class="btn ghost" style="min-height:36px;padding:4px 14px;font-size:13px" data-rep="${r.round}-${i}" ${busy ? "disabled" : ""}>${sure === `${r.round}-${i}` ? "Tap again to replace it" : "Replace this one"}</button>`}</div>`}</div>`).join("")}
   </section>`;
 }
 
 function newForm() {
   return marquee(`<h1 class="big">Set up a tournament day</h1>
-    <p class="fact">Players sign up, then a new set of movies comes out every hour. They play whenever they have a minute in that hour, see their score straight away, and the standings and answers go up when the hour ends.</p>
+    <p class="fact">Players sign up, then a new set of movies comes out each round. They play whenever they have a minute in that round, see their score straight away, and the standings and answers go up when the round ends.</p>
     <div class="grid2"><div class="field"><label for="title">Name</label><input id="title" maxlength="60" value="Holiday Movie Trivia"></div>
       <div class="field"><label for="ncode">Your own code (optional)</label><input id="ncode" maxlength="10" autocapitalize="characters" placeholder="e.g. HOHOHO"></div></div>
     <div class="grid2"><div class="field"><label for="day">Day</label><input id="day" type="date" value="${todayISO()}"></div>
       <div class="field"><label for="signup">Sign-up opens</label><input id="signup" type="time" value="09:00"></div>
       <div class="field"><label for="first">First movies at</label><input id="first" type="time" value="10:00"></div>
-      <div class="field"><label for="rounds">How many hours</label><input id="rounds" type="number" min="1" max="10" value="5"></div></div>
+      <div class="field"><label for="rounds">How many rounds</label><input id="rounds" type="number" min="1" max="10" value="5"></div>
+      <div class="field"><label for="mins">Minutes per round</label><input id="mins" type="number" min="5" max="240" value="60"></div></div>
     <p class="note" id="endNote"></p>
     <div id="rlist">${roundRows(5)}</div>
     <div class="row"><button class="btn" id="create" ${busy ? "disabled" : ""}>Create the tournament</button></div><p class="err">${esc(msg)}</p>`);
 }
 function roundRows(n) {
-  return Array.from({ length: n }, (_, i) => `<div class="rset"><b style="align-self:center">Hour ${i + 1}</b>${modeSel("nmode" + (i + 1), DEFAULT_MODES[i])}<input id="ntheme${i + 1}" maxlength="120" placeholder="Theme (optional)" value="${esc(HOLIDAY)}"></div>`).join("");
+  return Array.from({ length: n }, (_, i) => `<div class="rset"><b style="align-self:center">Round ${i + 1}</b>${modeSel("nmode" + (i + 1), DEFAULT_MODES[i])}<input id="ntheme${i + 1}" maxlength="120" placeholder="Theme (optional)" value="${esc(HOLIDAY)}"></div>`).join("");
 }
 function endNote() {
   const el = $("#endNote"); if (!el) return;
-  const [h, m] = ($("#first").value || "10:00").split(":").map(Number), n = +$("#rounds").value || 5;
-  const d = new Date(); d.setHours(h, m + n * 60, 0, 0);
-  el.textContent = `Hours run on the hour, 60 minutes each. Final results at ${at(d)}.`;
+  const [h, m] = ($("#first").value || "10:00").split(":").map(Number), n = +$("#rounds").value || 5, mins = +$("#mins").value || 60;
+  const d = new Date(); d.setHours(h, m + n * mins, 0, 0);
+  el.textContent = `Rounds run back to back, ${mins} minutes each. Final results at ${at(d)}.`;
 }
 
 function render() {
@@ -185,7 +187,7 @@ function bind() {
   });
   $("#pin")?.addEventListener("keydown", (e) => { if (e.key === "Enter") $("#signin").click(); });
   $("#rounds")?.addEventListener("input", (e) => { const n = Math.min(10, Math.max(1, +e.target.value || 1)); $("#rlist").innerHTML = roundRows(n); endNote(); });
-  $("#first")?.addEventListener("input", endNote);
+  $("#first")?.addEventListener("input", endNote); $("#mins")?.addEventListener("input", endNote);
   on("create", create);
   $("#showAns")?.addEventListener("change", (e) => { showAns = e.target.checked; store.set("tt-show-answers", showAns); render(); });
   on("copy", () => { navigator.clipboard?.writeText(link()); $("#copy").textContent = "Copied ✓"; });
@@ -197,7 +199,7 @@ function bind() {
   }));
   on("reopen", twice("reopen", async () => {
     const r = await rpc("tt_end", { p_pin: pin, p_tt: ttId, p_reopen: true }).catch(() => ({}));
-    msg = r.ok ? "Reopened. The hours run on the clock again." : "Couldn't reopen it."; await load();
+    msg = r.ok ? "Reopened. The rounds run on the clock again." : "Couldn't reopen it."; await load();
   }));
   document.querySelectorAll("[data-move]").forEach((b) => b.onclick = async () => {
     const r = await rpc("tt_move_link", { p_pin: pin, p_player: b.dataset.move }).catch(() => ({}));
@@ -239,7 +241,7 @@ async function create() {
   try {
     const modes = [], themes = [];
     for (let i = 1; i <= n; i++) { modes.push($("#nmode" + i).value); themes.push($("#ntheme" + i).value.trim()); }
-    const r = await rpc("tt_create", { p_pin: pin, p_title: $("#title").value, p_signup: signup.toISOString(), p_first: first.toISOString(), p_rounds: n, p_minutes: 60, p_modes: modes, p_themes: themes });
+    const r = await rpc("tt_create", { p_pin: pin, p_title: $("#title").value, p_signup: signup.toISOString(), p_first: first.toISOString(), p_rounds: n, p_minutes: Math.min(240, Math.max(5, +$("#mins").value || 60)), p_modes: modes, p_themes: themes });
     if (r.error) msg = r.error === "bad_pin" ? "Your PIN stopped working." : "Check the times.";
     else {
       ttId = r.id; store.set("tt-host-id", ttId);
@@ -267,14 +269,14 @@ async function writeRound(n, quiet) {
   const mode = $("#mode" + n)?.value || r.mode, theme = $("#theme" + n)?.value ?? r.theme ?? "";
   busy = busy === "all" ? "all" : "r" + n; if (!quiet) msg = ""; render();
   const out = await callWriter({ round: n, mode, theme }).catch(() => ({}));
-  if (!out.ok) msg = `Hour ${n}: couldn't write the questions${out.detail ? ` (${out.detail})` : ""}. Try that hour again.`;
+  if (!out.ok) msg = `Round ${n}: couldn't write the questions${out.detail ? ` (${out.detail})` : ""}. Try that round again.`;
   if (busy !== "all") busy = "";
   await load();
   return out.ok;
 }
 async function writeAll() {
   busy = "all"; msg = ""; render();
-  for (const r of T.round_list) if (!r.ready && r.round > T.current) { msg = `Writing hour ${r.round}… (about a minute each)`; cur = ""; render(); await writeRound(r.round, true); }
+  for (const r of T.round_list) if (!r.ready && r.round > T.current) { msg = `Writing round ${r.round}… (about a minute each)`; cur = ""; render(); await writeRound(r.round, true); }
   busy = ""; if (msg.startsWith("Writing")) msg = ""; await load();
 }
 async function replaceOne(key) {
@@ -282,7 +284,7 @@ async function replaceOne(key) {
   const [n, i] = key.split("-").map(Number), r = T.round_list.find((x) => x.round === n);
   sure = ""; busy = `q${n}-${i}`; msg = ""; render();
   const out = await callWriter({ round: n, mode: r.mode, theme: r.theme || "", replace: i }).catch(() => ({}));
-  if (!out.ok) msg = out.error === "game_started" ? "That hour has started, so its questions can't change now." : "Couldn't replace it. Try again.";
+  if (!out.ok) msg = out.error === "game_started" ? "That round has started, so its questions can't change now." : "Couldn't replace it. Try again.";
   busy = ""; await load();
 }
 
