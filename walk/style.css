@@ -16,7 +16,7 @@ a.go{display:inline-block;justify-self:start;text-decoration:none;font-weight:60
 .plain{width:auto;background:none}.blue .plain,.blue button:not(.go){background:none;border-color:#ffffff80;color:#fff}
 form input,form select{-webkit-appearance:none;appearance:none}input[readonly]{font-size:16px;text-overflow:ellipsis}
 .mapbox{position:relative}.map{--z:1;background:var(--land);width:100%;display:block;border-radius:10px;box-shadow:0 0 0 1.5px var(--line);touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.map.in{touch-action:none;cursor:grab}.map.in:active{cursor:grabbing}
+.map.in{touch-action:none;cursor:grab}.map.in.auto{touch-action:pan-y}.map.in:active{cursor:grabbing}
 .zoom{position:absolute;left:8px;top:8px;display:grid;gap:6px;justify-items:start}.zoom button{width:44px;min-height:44px;padding:0;font-size:22px;line-height:1}.zoom #zall{width:auto;font-size:15px;padding:0 12px}
 .rd{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke:var(--ink);stroke-width:calc(2.5px/var(--z));stroke-dasharray:calc(1px/var(--z)) calc(5px/var(--z))}#done path{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:calc(5px/var(--z))}
 #ticks text{font-size:10px;paint-order:stroke;stroke:var(--land);stroke-width:3px}#tags rect{fill:var(--paper);stroke-width:2}#tags text{font-size:12px}#tags .s{font-weight:400;font-size:11px}#tags.fresh{animation:show 1.1s}@keyframes show{0%,70%{opacity:0}}
@@ -66,3 +66,4 @@ form input,form select{-webkit-appearance:none;appearance:none}input[readonly]{f
 .tick{display:flex;gap:10px;align-items:flex-start;margin-top:12px}.tick input{width:24px;min-height:24px;height:24px;flex:none;margin:0;accent-color:#5a63a8}#sortl{display:flex;align-items:center;gap:8px;font-size:15px;white-space:nowrap}
 .board button{margin:6px 10px 0 0}.board a{margin-top:6px}.teamside>a.go{text-align:center}#own{width:auto;justify-self:start}
 .row h2{flex:0 1 auto}#visitor .row h2{flex:none}#sharebox .btns>*,#invitebox .btns>*{padding-inline:8px;text-align:center}
+.map.near .pin .w{fill:var(--ink);text-shadow:none;paint-order:stroke;stroke:var(--land);stroke-width:3px}.zoom #zall{grid-area:1/2}

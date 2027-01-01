@@ -14,7 +14,7 @@ function showPage(focus){const p=pages[pages.length-1];$('sheet').hidden=!p;$('h
 const teamLink=(id,ap)=>`${HOME}#team=${id}${ap?'&apart=1':''}`,here=()=>team?teamLink(team,apart):HOME,now=()=>({pages,team,apart});
 const go=p=>{if(pages[pages.length-1]===p)return;pages=[...pages,p];history.pushState(now(),'',here());showPage(true)};
 // The home page shows every team. A team's own page shows it together or apart, and has its own address to share.
-const fresh=()=>{shut();move(1,0,0);if(board)render()};
+const fresh=()=>{halt();loose(false);shut();move(1,0,0);if(board){render();if(current())fly()}};
 function openTeam(id){if(team===id)return;team=id;apart=false;history.pushState({...now(),from:true},'',here());fresh();scrollTo(0,0);$('h1').focus({preventScroll:true})}
 function allTeams(){if(history.state?.from)return history.back();team=null;apart=false;history.replaceState(now(),'',here());fresh();scrollTo(0,0)}
 function setApart(v){if(apart===v)return;apart=v;history.replaceState({...history.state,...now()},'',here());fresh()}
@@ -44,13 +44,13 @@ const gift=(u,who)=>{const x=safe(u);return x?`<a href="${esc(x.href)}" rel="noo
 let demo=null;const shownBoard=()=>demo?demo.board:board,shownMe=()=>demo?null:me;
 const plays=[['Harbour Hikers','Bo',14200],['Night Shift','Priya',18600],['The Pacers','Marc',11800],['Harbour Hikers','Dana',21500],['Night Shift','Sam',16400],['Lake Loop','Joy',24300],['The Pacers','Lee',27900],['Harbour Hikers','Bo',19800],['Lake Loop','Kim',22700],['Night Shift','Priya',26100],['The Pacers','Marc',31200],['Harbour Hikers','Ray',33400],['Lake Loop','Joy',18900],['Night Shift','Ana',35700],['The Pacers','Lee',29600],['Harbour Hikers','Dana',38100],['Night Shift','Sam',34200],['Lake Loop','Kim',27500],['Harbour Hikers','Bo',38332]];
 const tell=t=>$('feed').textContent='Demo: '+t;
-function startDemo(){clearTimeout(demo?.timer);demo={i:0,paused:false,seen:new Set,board:{teams:[]}};shut();move(1,0,0);$('demo').hidden=false;$('pause').textContent='Pause';
+function startDemo(){clearTimeout(demo?.timer);demo={i:0,paused:false,seen:new Set,board:{teams:[]}};halt();shut();move(1,0,0);$('demo').hidden=false;$('pause').textContent='Pause';
   tell('pretend teams are about to start walking.');render();scrollTo({top:0,behavior:'smooth'});demo.timer=setTimeout(stepDemo,2000)}
 function stepDemo(){const[team,who,steps]=plays[demo.i],T=demo.board.teams;let t=T.find(x=>x.name===team),isNew=!t;if(!t)T.push(t={id:'demo'+T.length,name:team,steps:0,walkers:0});
   const k=team+who,joined=!demo.seen.has(k);if(joined){demo.seen.add(k);t.walkers++}const a=t.steps/PER,b=(t.steps+=steps)/PER,hit=stops.filter(s=>s[2]>a&&s[2]<=b).pop();T.sort((x,y)=>y.steps-x.steps);
   tell(`${who} ${isNew?`started ${team} and`:joined?`joined ${team} and`:`(${team})`} added ${n(steps)} steps.${hit?` ${team} reached ${hit[0]}${hit[2]===END?' first!':'.'}`:''}`);render();
   if(++demo.i<plays.length)demo.timer=setTimeout(stepDemo,2600);else $('pause').textContent='Play again'}
-function endDemo(){clearTimeout(demo.timer);demo=null;shut();move(1,0,0);$('demo').hidden=true;render()}
+function endDemo(){clearTimeout(demo.timer);demo=null;shut();move(1,0,0);$('demo').hidden=true;render();if(current())fly()}
 // On your own team's page you see every walker. Everyone else sees only the walkers who agreed to be shown.
 const first=s=>[...s.trim()][0]?.toUpperCase()||'',kms=x=>(x/PER).toFixed(1),many=(k,w)=>`${k} ${w}${k===1?'':'s'}`;
 const current=()=>demo?null:board?.teams.find(t=>t.id===team)||null,isMine=t=>!!t&&shownMe()?.team?.id===t.id,walkersOf=t=>isMine(t)?me.team.members:t.shown||[];
@@ -170,6 +170,7 @@ async function backFromGoogle(){const q=new URLSearchParams(location.search);if(
   if(q.has('error'))return say('Google Health wasn\'t connected. You can try again any time.');if(!session)return say('Please sign in on this device, then connect Google Health again.');
   say('Finishing the connection with Google…');let m='';await act(async()=>{m=(await goog('finish',{code:q.get('code'),state:q.get('state')})).message});if(m)say(m)}
 async function start(){const own=await readHash();try{await load()}catch(e){say(e.message);render()}
+  if(current())fly();
   if(team&&board&&!current()){allTeams();say("That team isn't here anymore.")}
   post('/functions/v1/walk-google',{action:'check'}).then(r=>{gopen=!!r?.ok;$('gtease').hidden=!gopen;if(me)drawGoogle()}).catch(()=>{});
   await backFromGoogle();

@@ -31,7 +31,7 @@ function setFlames(list){ // list: {k,color,letter,km,name,steps}, leader first
 let opened=null;const wide=new Map,ruler=(t,c)=>{const k=c+t;if(!wide.has(k)){const e=document.createElementNS('http://www.w3.org/2000/svg','text');e.setAttribute('class',c);e.textContent=t;$('tags').append(e);const w=e.getComputedTextLength();e.remove();if(!w)return t.length*6.5;wide.set(k,w)}return wide.get(k)};
 function paint(fresh){
   const{z,x,y}=cam;svg.style.setProperty('--z',z);$('geo').setAttribute('transform',`translate(${x} ${y}) scale(${z})`);
-  svg.classList.toggle('in',z>1);$('zall').hidden=z===1;$('zout').disabled=z===1;$('zin').disabled=z>=ZMAX;
+  svg.classList.toggle('in',z>1);svg.classList.toggle('near',z>2);$('zall').hidden=z===1;$('zout').disabled=z===1;$('zin').disabled=z>=ZMAX;
   document.querySelectorAll('.pin').forEach((g,i)=>{const[u,v]=show(pos(i));g.setAttribute('transform',`translate(${u} ${v})`)});
   const[a,b]=show([275,205]);$('lk').setAttribute('x',a);$('lk').setAttribute('y',b);
   // kilometre marks appear as there is room for them
@@ -53,27 +53,36 @@ let pile=[],spot0=[0,0];const shut=()=>{opened=null;pile=[]};
 function move(z,x,y){cam.z=Math.max(1,Math.min(ZMAX,z));if(cam.z<1.02)cam.z=1;cam.x=Math.min(0,Math.max(W*(1-cam.z),x));cam.y=Math.min(0,Math.max(H*(1-cam.z),y));svg.classList.add('live');if(!due)due=requestAnimationFrame(()=>{due=0;paint()})}
 const zoomAt=(f,u,v)=>{const z=Math.max(1,Math.min(ZMAX,cam.z*f)),q=z/cam.z;move(z,u-(u-cam.x)*q,v-(v-cam.y)*q)};
 const centre=(p,z)=>move(z,W/2-p[0]*z,H*.55-p[1]*z);
+// Glides from the whole map to the flames, keeping the stops just before and after them in sight.
+// Until the person takes hold of the map, one finger still scrolls the page past it.
+let flight=0;const halt=()=>{clearTimeout(flight);cancelAnimationFrame(flight);flight=0},loose=on=>svg.classList.toggle('auto',on);
+function fly(){halt();move(1,0,0);const F=[...flames.values()];if(!F.length)return;
+  const ks=F.map(o=>o.f.km),lo=Math.min(...ks),hi=Math.max(...ks),a=stops.filter(s=>s[2]<=lo).pop(),b=stops.find(s=>s[2]>hi)||stops[stops.length-1],pts=[...F.map(o=>o.p),P(...at(a[2]).p),P(...at(b[2]).p)];
+  const X=pts.map(p=>p[0]),Y=pts.map(p=>p[1]),x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y),z=Math.min(8,(W-175)/Math.max(1,x1-x0),(H-130)/Math.max(1,y1-y0));if(z<1.2)return;
+  const ex=Math.min(0,Math.max(W*(1-z),W/2-(x0+x1)/2*z)),ey=Math.min(0,Math.max(H*(1-z),H*.55-(y0+y1)/2*z)),to=t=>{const s=Math.pow(z,t),q=(s-1)/(z-1);move(s,ex*q,ey*q)};loose(true);
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return to(1);
+  flight=setTimeout(()=>{let t0=0;const step=t=>{t0||=t;const u=Math.min(1,(t-t0)/1800);to(u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2);flight=u<1?requestAnimationFrame(step):0};flight=requestAnimationFrame(step)},900)}
 // zoom buttons aim at the walkers, so the first tap goes somewhere useful
-const aim=f=>{const o=flames.get(opened)||[...flames.values()].find(o=>o.at[0]>0&&o.at[0]<W&&o.at[1]>0&&o.at[1]<H);if(f>1&&cam.z===1&&o)centre(o.p,f);else zoomAt(f,W/2,H/2)};
-$('zin').onclick=()=>aim(2);$('zout').onclick=()=>aim(.5);$('zall').onclick=()=>{move(1,0,0);$('zin').focus({preventScroll:true})};
+const aim=f=>{halt();loose(false);const o=flames.get(opened)||[...flames.values()].find(o=>o.at[0]>0&&o.at[0]<W&&o.at[1]>0&&o.at[1]<H);if(f>1&&cam.z===1&&o)centre(o.p,f);else zoomAt(f,W/2,H/2)};
+$('zin').onclick=()=>aim(2);$('zout').onclick=()=>aim(.5);$('zall').onclick=()=>{halt();loose(false);move(1,0,0);$('zin').focus({preventScroll:true})};
 const where=e=>{const b=svg.getBoundingClientRect();return[(e.clientX-b.left)/b.width*W,(e.clientY-b.top)/b.height*H]};
 const fingers=new Map;let drag=null,lastTap=0;
 const grip=()=>{const a=[...fingers.values()];return a.length>1?{u:(a[0][0]+a[1][0])/2,v:(a[0][1]+a[1][1])/2,d:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])||1}:{u:a[0][0],v:a[0][1],d:0}};
 const hold=()=>{const g=grip();drag={...g,cam:{...cam},moved:drag?.moved||fingers.size>1}};
-svg.onpointerdown=e=>{if(e.button)return;if(!fingers.size)drag=null;fingers.set(e.pointerId,where(e));if(fingers.size<3)hold();try{svg.setPointerCapture(e.pointerId)}catch{}};
+svg.onpointerdown=e=>{if(e.button)return;halt();if(!fingers.size)drag=null;fingers.set(e.pointerId,where(e));if(fingers.size<3)hold();try{svg.setPointerCapture(e.pointerId)}catch{}};
 svg.onpointermove=e=>{if(!fingers.has(e.pointerId)||!drag)return;fingers.set(e.pointerId,where(e));if(fingers.size>2)return;const g=grip(),c=drag.cam;
-  if(!drag.moved&&Math.hypot(g.u-drag.u,g.v-drag.v)<6)return;drag.moved=true;
+  if(!drag.moved&&(Math.hypot(g.u-drag.u,g.v-drag.v)<6||(e.pointerType==='touch'&&svg.classList.contains('auto')&&Math.abs(g.v-drag.v)>Math.abs(g.u-drag.u))))return;drag.moved=true;loose(false);
   const z=Math.max(1,Math.min(ZMAX,c.z*(drag.d&&g.d?g.d/drag.d:1))),q=z/c.z;if(z===1&&cam.z===1)return;move(z,g.u-(drag.u-c.x)*q,g.v-(drag.v-c.y)*q)};
 const lift=(e,tap)=>{if(!fingers.delete(e.pointerId))return;if(fingers.size)return hold();const was=drag;drag=null;if(!tap||was?.moved)return;
   const[u,v]=where(e),near=[...flames.values()].filter(o=>Math.hypot(o.at[0]-u,o.at[1]-14-v)<20);
   if(near.length){lastTap=0;const again=opened!==null&&pile.includes(opened)&&Math.hypot(u-spot0[0],v-spot0[1])<12;
     if(again)opened=pile[pile.indexOf(opened)+1]??null;else{pile=near.sort((a,b)=>Math.hypot(a.at[0]-u,a.at[1]-14-v)-Math.hypot(b.at[0]-u,b.at[1]-14-v)).map(o=>o.f.k);opened=pile[0];spot0=[u,v]}return paint()}
   if(opened!==null){shut();paint()}
-  if(Date.now()-lastTap<350){lastTap=0;zoomAt(2,u,v)}else lastTap=Date.now()};
+  if(Date.now()-lastTap<350){lastTap=0;loose(false);zoomAt(2,u,v)}else lastTap=Date.now()};
 svg.onpointerup=e=>lift(e,true);svg.onpointercancel=e=>lift(e,false);
-svg.addEventListener('touchmove',e=>{if(e.touches.length>1||cam.z>1)e.cancelable&&e.preventDefault()},{passive:false});
+svg.addEventListener('touchmove',e=>{if(e.touches.length>1||(cam.z>1&&!svg.classList.contains('auto')))e.cancelable&&e.preventDefault()},{passive:false});
 svg.addEventListener('gesturestart',e=>e.preventDefault());
-svg.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();zoomAt(Math.exp(-e.deltaY*.01),...where(e))},{passive:false});
-svg.onkeydown=e=>{const d={ArrowLeft:[50,0],ArrowRight:[-50,0],ArrowUp:[0,50],ArrowDown:[0,-50]}[e.key];if(e.key==='+'||e.key==='=')aim(2);else if(e.key==='-')aim(.5);else if(d&&cam.z>1)move(cam.z,cam.x+d[0],cam.y+d[1]);else return;e.preventDefault()};
+svg.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();halt();loose(false);zoomAt(Math.exp(-e.deltaY*.01),...where(e))},{passive:false});
+svg.onkeydown=e=>{const d={ArrowLeft:[50,0],ArrowRight:[-50,0],ArrowUp:[0,50],ArrowDown:[0,-50]}[e.key];if(e.key==='+'||e.key==='=')aim(2);else if(e.key==='-')aim(.5);else if(d&&cam.z>1)halt(),move(cam.z,cam.x+d[0],cam.y+d[1]);else return;e.preventDefault()};
 const trail=(km,c)=>`<path d="${path(at(km).pts)}" stroke="${c}"/>`;
 paint(); // place the town labels before the teams have loaded
