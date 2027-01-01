@@ -47,3 +47,9 @@ footer{display:grid;gap:12px}footer h2{margin:0}footer p{max-width:68ch}footer a
 @media(max-width:760px){.top,.pair,.grid{grid-template-columns:minmax(0,1fr)}.four{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.four button,.full{grid-column:1/-1}.mapbox{order:2}}
 .row button{white-space:nowrap}.row:has(>h2){margin-bottom:16px;align-items:center}.row h2{margin:0}
 #gbox{grid-column:1/-1;max-width:68ch}#gbox .btns{margin-bottom:12px}details summary{cursor:pointer;font-weight:600;padding:10px 0}details ol{list-style:decimal;padding-left:22px;display:grid;gap:8px}#list em{font-style:normal;font-size:14px;grid-column:2/-1}
+.brand{font-weight:800;font-size:20px;margin-bottom:6px}a.go{overflow-wrap:anywhere}.top .btns{margin-top:16px}
+#demo{position:sticky;top:0;z-index:5;background:var(--ink);color:var(--land);padding:10px max(16px,calc((100vw - 1180px)/2));display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+#demo p{flex:1 1 220px;font-weight:600;min-height:48px;display:flex;align-items:center}#demo button{width:auto;background:none;border-color:currentColor;min-height:44px}
+#links{display:grid;gap:18px;align-content:start}#links h2{margin:0}#links form{gap:0}#links .small:empty{display:none}#pending li{padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}#pending a,#board a{color:inherit;font-weight:600}
+#board a{display:inline-block;padding:8px 14px 8px 0;font-size:15px;overflow-wrap:anywhere}
+@media(max-width:600px){#demo p{flex-basis:100%;min-height:72px}#demo button{flex:1}}
