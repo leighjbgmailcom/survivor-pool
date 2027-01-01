@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#2a76ad"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <div id="home">
@@ -82,9 +82,9 @@
 <div class="btns"><button id="gon" class="go">Connect Google Health</button><button id="gsync" hidden>Update now</button><button id="goff" class="plain" hidden>Disconnect</button></div>
 <details id="ghelp"><summary>How to set up your phone</summary><ol><li>Install the free Google Health app from the App Store or Google Play and sign in with your Google account.</li><li>In the app, add your phone under Devices so it counts your steps. On an iPhone with an Apple Watch, also allow it to read steps from Apple Health.</li><li>Come back here in Safari or Chrome and tap Connect Google Health. Google will warn that the app isn't verified yet. Tap Advanced, then continue, and tick the activity box.</li><li>Open Google Health now and then, because that's when your phone sends in its steps.</li></ol></details></div>
 </section>
-<section class="page" data-p="gives" data-t="Donation links" hidden>
-<div id="links"><p>Have your own fundraising page? Add it here so people can give. <b>Your name and link will be shown publicly under your team.</b></p>
-<form id="gform"><label for="gurl">Your donation page<input id="gurl" type="url" inputmode="url" maxlength="500" placeholder="https://"></label><p class="small" id="gstate"></p><div class="btns"><button>Save my link</button><button type="button" id="grm" class="plain">Remove</button></div></form>
+<section class="page" data-p="gives" data-t="Team donation link" hidden>
+<div id="links"><p>Each team can show one donation link. People see it under the team's name.</p>
+<p id="notcap" class="note" hidden>Only your team captain can add or change the link.</p>
 <form id="tform" hidden><label for="turl">Team donation page<input id="turl" type="url" inputmode="url" maxlength="500" placeholder="https://"></label><p class="small" id="tstate"></p><div class="btns"><button>Save team link</button><button type="button" id="trm" class="plain">Remove</button></div></form>
 <div id="check" hidden><h3>Links waiting for your OK</h3><p class="small">Open each one and make sure it's a real fundraising page before you approve it.</p><ul id="pending"></ul></div></div>
 </section>
@@ -105,7 +105,7 @@
 <p>Carry The Fire is The Princess Margaret Cancer Foundation's campaign for Princess Margaret Cancer Centre. The button below goes to the Foundation's own site.</p>
 <a class="go" href="https://thepmcf.ca/donate/donatenow/">Donate at thepmcf.ca</a>
 <p>This is a supporter-made step challenge. It isn't run or endorsed by the Foundation.</p>
-<p>Team and walker donation links are added by the people walking. Links to thepmcf.ca, canadahelps.org and raceroster.com show right away, and the organizer checks any other site first. Always look at the address before you give.</p>
+<p>Team donation links are added by each team's captain. Links to thepmcf.ca, canadahelps.org and raceroster.com show right away, and the organizer checks any other site first. Always look at the address before you give.</p>
 </section>
 <section class="page" data-p="account" data-t="My account" hidden>
 <p id="whoami"></p>
@@ -117,13 +117,13 @@
 <h3>Fair play</h3>
 <p id="rules">Each walker can log up to 100,000 steps a day. If you connect Google Health and also type in walks, the higher number counts for each day, so nothing is counted twice. A walker's steps move with them if they change teams. Kilometres convert at 1,312 steps each.</p>
 <h3>Your privacy</h3>
-<p>Anyone can see team names, team totals and how many walkers a team has. Only your teammates see your name and your total, unless you add a donation link, which shows your name publicly. Your email is stored to sign you in, can be seen by the organizer, and isn't shown to other walkers. You can delete your account and walks at any time. Connecting Google Health is optional. If you do, Walk To reads your daily step totals so your walking moves your team along the map without typing it in, and nothing else is read. <a href="privacy.html">Read the Walk To privacy policy</a>.</p>
+<p>Anyone can see team names, team totals and how many walkers a team has. Only your teammates see your name and your total. Your email is stored to sign you in, can be seen by the organizer, and isn't shown to other walkers. You can delete your account and walks at any time. Connecting Google Health is optional. If you do, Walk To reads your daily step totals so your walking moves your team along the map without typing it in, and nothing else is read. <a href="privacy.html">Read the Walk To privacy policy</a>.</p>
 <h3>The route</h3>
 <p>Distances to Harbourfront come from the <a href="https://waterfronttrail.org/?p=384">Great Lakes Waterfront Trail</a> kilometre marks. The last 3 km is an estimate. The map is simplified and isn't for navigation.</p>
 </section>
 </div></div></div>
 <div id="toast" hidden><p id="msg" role="status"></p><button id="hush" aria-label="Dismiss">&times;</button></div>
-<script src="map.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="map.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
