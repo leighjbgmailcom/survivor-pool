@@ -14,5 +14,65 @@ const at=km=>{ // route drawn so far, and where the flame stands
   pts.push(L[0]);while(j<d.length-1&&t>d[j]){t-=d[j++];pts.push(L[j])}
   const f=Math.min(1,t/d[j]),p=[L[j][0]+(L[j+1][0]-L[j][0])*f,L[j][1]+(L[j+1][1]-L[j][1])*f];pts.push(p);return{pts,p}};
 const pos=i=>P(...(i<legs.length?legs[i][0]:legs[7][1]));
-$('map').innerHTML=`<path d="${path(lake)}Z" fill="var(--lake)"/><path d="${path(harbour)}Z" fill="var(--lake)"/><path d="${path(legs.flat())}" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-dasharray="1 5" stroke-linecap="round"/><path id="done" fill="none" stroke="var(--fire)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`+stops.map((s,i)=>{const[x,y]=pos(i),l=labels[i];return`<circle class="dot" cx="${x}" cy="${y}" r="4.5" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/><text class="${l[4]||''}" x="${x+l[0]}" y="${y+l[1]}" text-anchor="${l[2]}">${l[3]}</text>`}).join('')+`<text class="w" x="275" y="205" text-anchor="middle" style="font-size:17px">Lake Ontario</text><g id="pins"></g><g id="flame"><path d="M0 1C-10-1-12-11-7-18C-6-14-4-13-3-13C-5-21 0-27 4-31C3-24 11-20 11-10C11-3 6 1 0 1Z" fill="var(--fire)" stroke="var(--paper)" stroke-width="2"/><path d="M1-2C-4-3-4-9 1-14C1-10 6-9 5-5C5-3 3-2 1-2Z" fill="#ffd95e"/></g>`;
-
+const svg=$('map'),W=374,H=338,ZMAX=24;
+svg.innerHTML=`<g id="geo"><path d="${path(lake)}Z" fill="var(--lake)"/><path d="${path(harbour)}Z" fill="var(--lake)"/><path class="rd" d="${path(legs.flat())}"/><g id="done"></g></g><g id="ticks"></g>`+stops.map((s,i)=>{const l=labels[i];return`<g class="pin" data-i="${i}"><circle class="dot" r="4.5" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/><text class="${l[4]||''}" x="${l[0]}" y="${l[1]}" text-anchor="${l[2]}">${l[3]}</text></g>`}).join('')+`<text id="lk" class="w" text-anchor="middle" style="font-size:17px">Lake Ontario</text><g id="flames"></g><g id="tags"></g>`;
+const hues=['#c8201f','#6b2fb3','#1572cc','#15803d','#d61f83','#b45309','#0c7f86','#4a5568','#7c3f1d','#3f51b5'];
+const spot=steps=>{const km=steps/PER,trips=Math.floor(km/END),on=km-trips*END,home=trips>0&&on<.05;return{trips,home,here:home?END:on}};
+// Map position: a point p on the map shows at p*z+(x,y). Flames and labels keep their size at every zoom.
+const cam={z:1,x:0,y:0},flames=new Map,show=p=>[p[0]*cam.z+cam.x,p[1]*cam.z+cam.y];
+function setFlames(list){ // list: {k,color,letter,km,name,steps}, leader first
+  const keep=new Set;
+  for(const f of list){keep.add(f.k);let o=flames.get(f.k);
+    if(!o){const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.setAttribute('class','fl');g.innerHTML='<path d="M0 1C-10-1-12-11-7-18C-6-14-4-13-3-13C-5-21 0-27 4-31C3-24 11-20 11-10C11-3 6 1 0 1Z" stroke="#fff" stroke-width="2"/><path d="M1-2C-4-3-4-9 1-14C1-10 6-9 5-5C5-3 3-2 1-2Z" fill="#ffd95e"/><text x="0" y="-5"></text>';flames.set(f.k,o={g})}
+    const[body,core,txt]=o.g.children;body.setAttribute('fill',f.color);core.style.display=f.letter?'none':'';txt.textContent=f.letter;
+    o.p=P(...at(f.km).p);o.f=f;$('flames').prepend(o.g)}
+  for(const[k,o]of flames)if(!keep.has(k)){o.g.remove();flames.delete(k)}
+  svg.classList.remove('live');paint(true)}
+let opened=null;const wide=new Map,ruler=(t,c)=>{const k=c+t;if(!wide.has(k)){const e=document.createElementNS('http://www.w3.org/2000/svg','text');e.setAttribute('class',c);e.textContent=t;$('tags').append(e);const w=e.getComputedTextLength();e.remove();if(!w)return t.length*6.5;wide.set(k,w)}return wide.get(k)};
+function paint(fresh){
+  const{z,x,y}=cam;svg.style.setProperty('--z',z);$('geo').setAttribute('transform',`translate(${x} ${y}) scale(${z})`);
+  svg.classList.toggle('in',z>1);$('zall').hidden=z===1;$('zout').disabled=z===1;$('zin').disabled=z>=ZMAX;
+  document.querySelectorAll('.pin').forEach((g,i)=>{const[u,v]=show(pos(i));g.setAttribute('transform',`translate(${u} ${v})`)});
+  const[a,b]=show([275,205]);$('lk').setAttribute('x',a);$('lk').setAttribute('y',b);
+  // kilometre marks appear as there is room for them
+  const gap=z>=7?1:z>=2.5?5:0,T=[];if(gap)for(let k=gap;k<END;k+=gap){const[u,v]=show(P(...at(k).p));if(u>0&&u<W&&v>0&&v<H&&!stops.some(s=>s[2]===k))T.push(`<circle cx="${u}" cy="${v}" r="2.5" fill="var(--ink)"/><text x="${u}" y="${v+14}" text-anchor="middle">${k} km</text>`)}
+  $('ticks').innerHTML=T.join('');
+  const box=[],out=[],wires=[],spots=[...flames.values()].map(o=>show(o.p));
+  for(const o of flames.values()){const[u,v]=show(o.p);o.at=[u,v];o.g.style.transform=`translate(${u}px,${v}px)`;
+    if(o.f.k!==opened||u<-4||u>W+4||v<0||v>H+20)continue;if($('flames').lastChild!==o.g)$('flames').append(o.g);
+    const nm=o.f.name,st=`${n(o.f.steps)} steps, ${(o.f.steps/PER).toFixed(1)} km`,w=Math.max(ruler(nm,''),ruler(st,'s'))+14,h=34,c=[[u+14,v-32],[u-14-w,v-32],[u-w/2,v-36-h],[u-w/2,v+8]];
+    for(const d of[38,76,114])c.push([u+20,v-32-d],[u-20-w,v-32-d],[u+20,v-32+d],[u-20-w,v-32+d]);
+    const fits=c.filter(([l,t])=>l>=2&&t>=2&&l+w<=W-2&&t+h<=H-2&&box.every(e=>l>e[0]+e[2]+3||l+w+3<e[0]||t>e[1]+e[3]+3||t+h+3<e[1]));
+    const q=fits.find(([l,t])=>spots.every(([a,b])=>a+12<l||a-12>l+w||b<t||b-32>t+h))||fits[0];if(!q)continue;const[l,t]=q;box.push([l,t,w,h]);
+    wires.push(`<line x1="${u}" y1="${v-12}" x2="${Math.max(l,Math.min(u,l+w))}" y2="${Math.max(t,Math.min(v-12,t+h))}" stroke="${o.f.color}" stroke-width="2"/>`);
+    out.push(`<rect x="${l}" y="${t}" width="${w}" height="${h}" rx="5" stroke="${o.f.color}"/><text x="${l+7}" y="${t+14}">${esc(nm)}</text><text class="s" x="${l+7}" y="${t+28}">${st}</text>`)}
+  $('tags').innerHTML=wires.join('')+out.join('');if(fresh){$('tags').classList.remove('fresh');void svg.getBoundingClientRect();$('tags').classList.add('fresh')}}
+let due=0;
+// Tapping a flame opens its details. Where flames overlap, each further tap shows the next one, then closes.
+let pile=[],spot0=[0,0];const shut=()=>{opened=null;pile=[]};
+function move(z,x,y){cam.z=Math.max(1,Math.min(ZMAX,z));if(cam.z<1.02)cam.z=1;cam.x=Math.min(0,Math.max(W*(1-cam.z),x));cam.y=Math.min(0,Math.max(H*(1-cam.z),y));svg.classList.add('live');if(!due)due=requestAnimationFrame(()=>{due=0;paint()})}
+const zoomAt=(f,u,v)=>{const z=Math.max(1,Math.min(ZMAX,cam.z*f)),q=z/cam.z;move(z,u-(u-cam.x)*q,v-(v-cam.y)*q)};
+const centre=(p,z)=>move(z,W/2-p[0]*z,H*.55-p[1]*z);
+// zoom buttons aim at the walkers, so the first tap goes somewhere useful
+const aim=f=>{const o=flames.get(opened)||[...flames.values()].find(o=>o.at[0]>0&&o.at[0]<W&&o.at[1]>0&&o.at[1]<H);if(f>1&&cam.z===1&&o)centre(o.p,f);else zoomAt(f,W/2,H/2)};
+$('zin').onclick=()=>aim(2);$('zout').onclick=()=>aim(.5);$('zall').onclick=()=>{move(1,0,0);$('zin').focus({preventScroll:true})};
+const where=e=>{const b=svg.getBoundingClientRect();return[(e.clientX-b.left)/b.width*W,(e.clientY-b.top)/b.height*H]};
+const fingers=new Map;let drag=null,lastTap=0;
+const grip=()=>{const a=[...fingers.values()];return a.length>1?{u:(a[0][0]+a[1][0])/2,v:(a[0][1]+a[1][1])/2,d:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])||1}:{u:a[0][0],v:a[0][1],d:0}};
+const hold=()=>{const g=grip();drag={...g,cam:{...cam},moved:drag?.moved||fingers.size>1}};
+svg.onpointerdown=e=>{if(e.button)return;if(!fingers.size)drag=null;fingers.set(e.pointerId,where(e));if(fingers.size<3)hold();try{svg.setPointerCapture(e.pointerId)}catch{}};
+svg.onpointermove=e=>{if(!fingers.has(e.pointerId)||!drag)return;fingers.set(e.pointerId,where(e));if(fingers.size>2)return;const g=grip(),c=drag.cam;
+  if(!drag.moved&&Math.hypot(g.u-drag.u,g.v-drag.v)<6)return;drag.moved=true;
+  const z=Math.max(1,Math.min(ZMAX,c.z*(drag.d&&g.d?g.d/drag.d:1))),q=z/c.z;if(z===1&&cam.z===1)return;move(z,g.u-(drag.u-c.x)*q,g.v-(drag.v-c.y)*q)};
+const lift=(e,tap)=>{if(!fingers.delete(e.pointerId))return;if(fingers.size)return hold();const was=drag;drag=null;if(!tap||was?.moved)return;
+  const[u,v]=where(e),near=[...flames.values()].filter(o=>Math.hypot(o.at[0]-u,o.at[1]-14-v)<20);
+  if(near.length){lastTap=0;const again=opened!==null&&pile.includes(opened)&&Math.hypot(u-spot0[0],v-spot0[1])<12;
+    if(again)opened=pile[pile.indexOf(opened)+1]??null;else{pile=near.sort((a,b)=>Math.hypot(a.at[0]-u,a.at[1]-14-v)-Math.hypot(b.at[0]-u,b.at[1]-14-v)).map(o=>o.f.k);opened=pile[0];spot0=[u,v]}return paint()}
+  if(opened!==null){shut();paint()}
+  if(Date.now()-lastTap<350){lastTap=0;zoomAt(2,u,v)}else lastTap=Date.now()};
+svg.onpointerup=e=>lift(e,true);svg.onpointercancel=e=>lift(e,false);
+svg.addEventListener('touchmove',e=>{if(e.touches.length>1||cam.z>1)e.cancelable&&e.preventDefault()},{passive:false});
+svg.addEventListener('gesturestart',e=>e.preventDefault());
+svg.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();zoomAt(Math.exp(-e.deltaY*.01),...where(e))},{passive:false});
+svg.onkeydown=e=>{const d={ArrowLeft:[50,0],ArrowRight:[-50,0],ArrowUp:[0,50],ArrowDown:[0,-50]}[e.key];if(e.key==='+'||e.key==='=')aim(2);else if(e.key==='-')aim(.5);else if(d&&cam.z>1)move(cam.z,cam.x+d[0],cam.y+d[1]);else return;e.preventDefault()};
+const trail=(km,c)=>`<path d="${path(at(km).pts)}" stroke="${c}"/>`;

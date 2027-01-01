@@ -19,17 +19,25 @@ async function act(fn,done){if(busy)return;busy=true;document.body.setAttribute(
 async function load(){const[b,m]=await Promise.all([rpc('board'),session?mine('me').catch(e=>{if(e.out){session=null;store.set('session',null);return null}throw e}):null]);board=b;me=m;render()}
 
 const nice=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c).toLocaleDateString('en-CA',{weekday:'short',month:'short',day:'numeric'})};
-const spot=steps=>{const km=steps/PER,trips=Math.floor(km/END),on=km-trips*END,home=trips>0&&on<.05;return{trips,home,here:home?END:on}};
+// Views: every team, one team, or each of your own teammates. Only teammates ever see walkers' names.
+let view=store.get('view')||'all';
+const first=s=>[...s.trim()][0]?.toUpperCase()||'',kms=x=>(x/PER).toFixed(1);
+function setView(v){if(v==='one'&&view==='all'&&opened)picked=opened;shut();view=v;store.set('view',v);drawMap();if(v==='one'&&cam.z>1)centre([...flames.values()][0].p,cam.z)}
 function drawMap(){
-  const teams=board.teams,t=teams.find(x=>x.id===picked)||teams.find(x=>x.id===me?.team?.id)||teams[0],total=t?.steps||0,{trips,home,here}=spot(total),a=at(here),[x,y]=P(...a.p);
-  $('who').innerHTML=teams.length?teams.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join(''):'<option>No teams yet</option>';if(t)$('who').value=t.id;
-  $('steps').textContent=n(total);$('done').setAttribute('d',total?path(a.pts):'');$('flame').style.transform=`translate(${x}px,${y}px)`;
-  const others=teams.filter(o=>o!==t&&o.steps).slice(0,20);$('pinnote').hidden=!others.length;
-  $('pins').innerHTML=others.map(o=>{const[u,v]=P(...at(spot(o.steps).here).p);return`<circle cx="${u}" cy="${v}" r="6.5" fill="var(--lake)" stroke="#fff" stroke-width="2"><title>${esc(o.name)}</title></circle>`}).join('');
-  $('of').textContent=trips?`steps. The route is about 165,000 (126 km), and this team has finished it ${trips===1?'once':trips+' times'}.`:'of about 165,000 steps (126 km)';
-  const nx=stops.find(s=>s[2]>here);
-  $('next').textContent=!t?'The flame is waiting at Port Dalhousie for its first team.':!total?'This team is at the start in Port Dalhousie.':home?'Arrived at Princess Margaret. The next walk starts another trip.':`${here.toFixed(1)} km along${trips?' on this trip':''}. ${nx[0]} is ${(nx[2]-here).toFixed(1)} km away, about ${n((nx[2]-here)*PER)} steps.`;
-  document.querySelectorAll('.dot').forEach((c,i)=>c.setAttribute('fill',total&&here>=stops[i][2]?'var(--fire)':'var(--paper)'));
+  const order=board.teams.map(t=>t.id).sort(),teams=board.teams.map(t=>({...t,k:t.id,color:hues[order.indexOf(t.id)%hues.length],letter:first(t.name),...spot(t.steps)})),can=!!me?.team,v=view==='mine'&&!can?'all':view;
+  const one=teams.find(x=>x.id===picked)||teams.find(x=>x.id===me?.team?.id)||teams[0];
+  $('who').innerHTML=teams.length?teams.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join(''):'<option>No teams yet</option>';if(one)$('who').value=one.id;
+  for(const x of['all','one','mine'])$('v-'+x).setAttribute('aria-pressed',v===x);$('v-mine').hidden=!can;$('views').classList.toggle('two',!can);$('whol').hidden=v!=='one';
+  let list=teams;if(v==='mine'){const names=[...me.team.members].map(m=>m.name).sort(),seen={};list=me.team.members.map(m=>{const i=names.indexOf(m.name)+(seen[m.name]=(seen[m.name]??-1)+1);return{...m,k:'w'+i,color:hues[i%hues.length],letter:first(m.name),...spot(m.steps)}}).sort((a,b)=>b.steps-a.steps)}
+  const solo=v==='one'||list.length<2?(v==='one'?one:list[0]):null,total=solo?solo.steps:list.reduce((a,x)=>a+x.steps,0),far=solo?solo.here:Math.max(...list.map(x=>x.trips?END:x.here),0);
+  $('steps').textContent=n(total);
+  if(solo||!list.length){const t=solo,here=t?t.here:0,c=t?.color||'var(--fire)';$('done').innerHTML=total?trail(here,c):'';setFlames([t?{...t,km:here}:{k:'',color:c,letter:'',km:0,name:'Waiting for the first team',steps:0}]);
+    const nx=stops.find(s=>s[2]>here);$('of').textContent=t?.trips?`steps. The route is about 165,000 (126 km), and ${t.name} has finished it ${t.trips===1?'once':t.trips===2?'twice':t.trips+' times'}.`:'of about 165,000 steps (126 km)';
+    $('next').textContent=!t?'The flame is waiting at Port Dalhousie for its first team.':!total?`${t.name} is at the start in Port Dalhousie.`:t.home?`${t.name} has arrived at Princess Margaret. The next walk starts another trip.`:`${t.name} is ${here.toFixed(1)} km along${t.trips?' on this trip':''}. ${nx[0]} is ${(nx[2]-here).toFixed(1)} km away, about ${n((nx[2]-here)*PER)} steps.`}
+  else{$('done').innerHTML=[...list].sort((a,b)=>b.here-a.here).map(x=>x.steps?trail(x.here,x.color):'').join('');setFlames(list.map(x=>({...x,km:x.here})));
+    $('of').textContent=v==='mine'?`steps in all. Each of your ${list.length} walkers is shown at their own distance.`:`steps in all, by ${list.length} teams`;
+    $('next').textContent=`${total?`${list[0].name} leads with ${kms(list[0].steps)} km${list[1].steps?`, then ${list[1].name} with ${kms(list[1].steps)} km`:''}.`:'Everyone is at the start in Port Dalhousie.'} Tap a flame to see whose it is, their steps and distance.`}
+  const here=far;document.querySelectorAll('.dot').forEach((c,i)=>c.setAttribute('fill',total&&far>=stops[i][2]?(solo?solo.color:'var(--ink)'):'var(--paper)'));
   $('stops').innerHTML=stops.map(s=>`<li class="${total&&here>=s[2]?'hit':''}"><i></i><div><b>${s[0]}</b><span>${s[1]}</span></div><div class="r"><b>${s[2]} km</b><span>${n(s[2]*PER)} steps</span></div></li>`).join('')}
 function render(){
   const inn=!!me,ask=!!pendingToken;
@@ -79,7 +87,7 @@ $('gsync').onclick=()=>{let m='';act(async()=>{m=(await goog('sync')).message}).
 $('goff').onclick=()=>{const go=wipe=>act(()=>goog('remove',{wipe}),wipe?'Disconnected, and the synced steps are deleted.':'Disconnected. Your counted steps stay.');say('Disconnect Google Health?',['Keep my steps',()=>go(false)],['Delete synced steps',()=>go(true)],['Cancel',()=>say('')]);see()};
 $('signout').onclick=()=>act(async()=>{await rpc('signout',{p_session:session});session=null;store.set('session',null)},"You're signed out.");
 $('wipe').onclick=()=>sure('Delete your account and every walk you logged? This can\'t be undone.','Delete everything',async()=>{if(me?.google)await goog('remove',{wipe:true}).catch(()=>{});await mine('account_delete');session=null;store.set('session',null)},'Your account and walks are deleted.');
-$('who').onchange=()=>{picked=$('who').value;drawMap()};$('sort').onchange=render;
+$('who').onchange=()=>{picked=$('who').value;shut();drawMap();if(cam.z>1)centre([...flames.values()][0].p,cam.z)};for(const v of['all','one','mine'])$('v-'+v).onclick=()=>board&&setView(v);$('sort').onchange=render;
 $('unit').value=store.get('unit')||'steps';
 
 async function readHash(){const h=new URLSearchParams(location.hash.slice(1));if(!h.has('t')&&!h.has('join'))return;

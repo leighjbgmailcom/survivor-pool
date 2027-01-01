@@ -7,18 +7,19 @@
 <meta name="description" content="A team step challenge around Lake Ontario, from St. Catharines to Princess Margaret Cancer Centre in Toronto.">
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <header class="band top">
-<svg class="map" id="map" viewBox="0 0 374 338" role="img" aria-label="Map of the route around the west end of Lake Ontario, from Port Dalhousie to Princess Margaret Cancer Centre"></svg>
+<div class="mapbox"><svg class="map" id="map" tabindex="0" viewBox="0 0 374 338" role="img" aria-label="Map of the route around the west end of Lake Ontario, from Port Dalhousie to Princess Margaret Cancer Centre. Use plus, minus and the arrow keys to move around."></svg>
+<div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">&minus;</button><button id="zall" hidden>Whole map</button></div></div>
 <div>
 <h1>Team up and walk to Princess Margaret</h1>
 <div class="big" id="steps">0</div>
 <p id="of">of about 165,000 steps (126 km)</p>
 <p id="next" class="lead"></p>
-<label for="who">Team on the map<select id="who"></select></label>
-<p class="small" id="pinnote" hidden>Blue dots are the other teams.</p>
+<div id="views" class="two" role="group" aria-label="Show on the map"><button id="v-all" aria-pressed="true">All teams</button><button id="v-one" aria-pressed="false">One team</button><button id="v-mine" aria-pressed="false" hidden>My team</button></div>
+<label for="who" id="whol" hidden>Team<select id="who"></select></label>
 </div>
 </header>
 
@@ -85,7 +86,7 @@
 <h3>The route</h3>
 <p>Distances to Harbourfront come from the <a href="https://waterfronttrail.org/?p=384">Great Lakes Waterfront Trail</a> kilometre marks. The last 3 km is an estimate. The map is simplified and isn't for navigation.</p>
 </footer>
-<script src="map.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="map.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
