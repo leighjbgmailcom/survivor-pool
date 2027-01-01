@@ -61,3 +61,8 @@ form input,form select{-webkit-appearance:none;appearance:none}input[readonly]{f
 @media(max-width:760px){.home{grid-template-columns:minmax(0,1fr)}.panel{width:100%}}
 @media(min-width:761px){.dock{max-width:1212px;margin:auto;justify-content:flex-end}.dock button{width:calc(40% - 44px)}}
 .map .w{text-shadow:0 1px 3px #26304f99}#made{font-size:14px;margin-top:10px}#made button{font-size:14px}.zoom button:disabled{opacity:.7}
+.btn,#mineb{display:inline-flex;align-items:center;justify-content:center;min-height:46px;border:1.5px solid #5a63a8;border-radius:6px;background:var(--paper);color:var(--ink);font-weight:600;padding:8px 14px;text-decoration:none}#mineb{width:100%;margin:0 0 12px}
+#sharebox .btns>*,#invitebox .btns>*{flex:1 1 140px;border-color:#5a63a8}.teamside>:not([hidden])~#sharebox,#invitebox,#ownbox{border-top:1px solid var(--line);padding-top:18px}#allb{min-height:44px;display:block}#h1{outline:none;overflow-wrap:anywhere}
+.tick{display:flex;gap:10px;align-items:flex-start;margin-top:12px}.tick input{width:24px;min-height:24px;height:24px;flex:none;margin:0;accent-color:#5a63a8}#sortl{display:flex;align-items:center;gap:8px;font-size:15px;white-space:nowrap}
+.board button{margin:6px 10px 0 0}.board a{margin-top:6px}.teamside>a.go{text-align:center}#own{width:auto;justify-self:start}
+.row h2{flex:0 1 auto}#visitor .row h2{flex:none}#sharebox .btns>*,#invitebox .btns>*{padding-inline:8px;text-align:center}

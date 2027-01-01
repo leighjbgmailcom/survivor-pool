@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#2a76ad"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <div id="home">
@@ -18,26 +18,33 @@
 </div>
 <main class="home">
 <section class="mapside">
-<h1>Walk to Princess Margaret</h1>
+<button id="allb" class="link" hidden>Back to all teams</button>
+<h1 id="h1" tabindex="-1">Walk to Princess Margaret</h1>
 <p class="stat"><b class="big" id="steps">0</b> <span id="of">of about 165,000 steps (126 km)</span></p>
-<div id="views" class="two" role="group" aria-label="Show on the map"><button id="v-all" aria-pressed="true">All teams</button><button id="v-one" aria-pressed="false">One team</button><button id="v-mine" aria-pressed="false" hidden>My team</button></div>
-<label for="who" id="whol" hidden>Team<select id="who"></select></label>
+<button id="mineb">See my team</button>
+<div id="views" class="two" role="group" aria-label="Show the team" hidden><button id="v-together">Together</button><button id="v-apart">Apart</button></div>
 <div class="mapbox"><svg class="map" id="map" tabindex="0" viewBox="0 0 374 338" role="img" aria-label="Map of the route around the west end of Lake Ontario, from Port Dalhousie to Princess Margaret Cancer Centre. Use plus, minus and the arrow keys to move around."></svg>
 <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">&minus;</button><button id="zall" hidden>Whole map</button></div></div>
 <p id="next"></p>
 <p id="made">A supporter-made challenge, not an official Foundation page.</p>
 </section>
 <section class="teamside">
-<div id="teambox" hidden><div class="row"><h2 id="teamh"></h2><span id="teamsum"></span></div><ul id="members"></ul>
+<div id="teambox" hidden><div class="row"><h2 id="teamh">Walkers</h2><span id="teamsum"></span></div><ul id="members"></ul><p id="unseen" class="small" hidden></p>
 <button id="syncline" class="link" hidden></button></div>
+<a class="go" id="support" hidden></a>
+<div id="sharebox" hidden><h2 id="shareh"></h2><p id="sharep"></p>
+<label id="okl" class="tick" hidden><input type="checkbox" id="okme"><span>Let anyone see my name and steps in the apart view</span></label>
+<div class="btns"><a class="btn" id="mailv">Email this view</a><button id="sendv">Share link</button></div></div>
+<div id="invitebox" hidden><h2>Invite people</h2><p id="invitep"></p>
+<div class="btns"><a class="btn" id="maili">Email invitation</a><button id="sendi">Share invitation</button></div></div>
+<div id="ownbox" hidden><h2>Want to walk too?</h2><p id="ownp"></p><div class="btns"><button id="ownb">Start your own team</button></div></div>
 <div id="noteam" hidden><h2>Find your team</h2>
 <p id="noteamp">You need a team before your steps count in the standings. Start one, or join with a code.</p>
 <div class="stack">
 <form id="create"><label for="tname">New team name<input id="tname" maxlength="40" required></label><button class="go">Start a team</button></form>
 <form id="join"><label for="code">Team code<input id="code" maxlength="200" autocapitalize="off" required></label><button>Join a team</button></form>
 </div></div>
-<div id="visitor" hidden><h2>Teams</h2><ol class="board"></ol></div>
-<a class="go" id="support" hidden></a>
+<div id="visitor"><div class="row"><h2>Teams</h2><label id="sortl"><select id="sort" aria-label="Rank teams by"><option value="steps">By total steps</option><option value="avg">By walker average</option></select></label></div><ol class="board"></ol></div>
 </section>
 </main>
 <div class="dock"><button id="main" class="go"></button></div>
@@ -53,7 +60,7 @@
 <section class="page" data-p="signin" data-t="Join the walk" hidden>
 <div id="confirm" hidden><h2>You're almost in</h2><p>Tap to finish signing in on this device.</p><button id="finish" class="go">Finish signing in</button></div>
 <div id="out" hidden>
-<p id="invite" hidden></p>
+<p id="invite" hidden></p><button id="own" class="plain" hidden>Start my own team instead</button>
 <form id="signin">
 <label for="email">Email<input id="email" type="email" autocomplete="email" maxlength="200" required></label>
 <label for="nm">Name your team will see<input id="nm" autocomplete="given-name" maxlength="40" placeholder="First time only"></label>
@@ -88,15 +95,11 @@
 <form id="tform" hidden><label for="turl">Team donation page<input id="turl" type="url" inputmode="url" maxlength="500" placeholder="https://"></label><p class="small" id="tstate"></p><div class="btns"><button>Save team link</button><button type="button" id="trm" class="plain">Remove</button></div></form>
 <div id="check" hidden><h3>Links waiting for your OK</h3><p class="small">Open each one and make sure it's a real fundraising page before you approve it.</p><ul id="pending"></ul></div></div>
 </section>
-<section class="page" data-p="team" data-t="My team" hidden>
+<section class="page" data-p="team" data-t="Team settings" hidden>
 <label for="link">Invite link<input id="link" readonly></label>
 <button id="copy" class="go">Copy invite link</button>
 <form id="trename" hidden><label for="tnew">Team name<input id="tnew" maxlength="40" required></label><button>Rename team</button></form>
 <button id="leave" class="plain">Leave team</button>
-</section>
-<section class="page" data-p="teams" data-t="Team standings" hidden>
-<label for="sort">Rank by<select id="sort"><option value="steps">Total steps</option><option value="avg">Average per walker</option></select></label>
-<ol class="board"></ol>
 </section>
 <section class="page" data-p="stops" data-t="Stops along the lake" hidden>
 <ol id="stops"></ol>
@@ -117,13 +120,13 @@
 <h3>Fair play</h3>
 <p id="rules">Each walker can log up to 100,000 steps a day. If you connect Google Health and also type in walks, the higher number counts for each day, so nothing is counted twice. A walker's steps move with them if they change teams. Kilometres convert at 1,312 steps each.</p>
 <h3>Your privacy</h3>
-<p>Anyone can see team names, team totals and how many walkers a team has. Only your teammates see your name and your total. Your email is stored to sign you in, can be seen by the organizer, and isn't shown to other walkers. You can delete your account and walks at any time. Connecting Google Health is optional. If you do, Walk To reads your daily step totals so your walking moves your team along the map without typing it in, and nothing else is read. <a href="privacy.html">Read the Walk To privacy policy</a>.</p>
+<p>Anyone can see team names, team totals and how many walkers a team has. Only your teammates see your name and your total, unless you choose to show them to everyone in your team's apart view. Your email is stored to sign you in, can be seen by the organizer, and isn't shown to other walkers. You can delete your account and walks at any time. Connecting Google Health is optional. If you do, Walk To reads your daily step totals so your walking moves your team along the map without typing it in, and nothing else is read. <a href="privacy.html">Read the Walk To privacy policy</a>.</p>
 <h3>The route</h3>
 <p>Distances to Harbourfront come from the <a href="https://waterfronttrail.org/?p=384">Great Lakes Waterfront Trail</a> kilometre marks. The last 3 km is an estimate. The map is simplified and isn't for navigation.</p>
 </section>
 </div></div></div>
 <div id="toast" hidden><p id="msg" role="status"></p><button id="hush" aria-label="Dismiss">&times;</button></div>
-<script src="map.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="map.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>
