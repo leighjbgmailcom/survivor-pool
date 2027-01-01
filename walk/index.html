@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<title>Walk to Princess Margaret</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A team step challenge around Lake Ontario, from St. Catharines to Princess Margaret Cancer Centre in Toronto.">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band top">
+<svg class="map" id="map" viewBox="0 0 374 338" role="img" aria-label="Map of the route around the west end of Lake Ontario, from Port Dalhousie to Princess Margaret Cancer Centre"></svg>
+<div>
+<h1>Team up and walk to Princess Margaret</h1>
+<div class="big" id="steps">0</div>
+<p id="of">of about 165,000 steps (126 km)</p>
+<p id="next" class="lead"></p>
+<label for="who">Team on the map<select id="who"></select></label>
+<p class="small" id="pinnote" hidden>Blue dots are the other teams.</p>
+</div>
+</header>
+
+<section class="band blue" id="panel">
+<p id="msg" role="status"></p>
+
+<div id="confirm" hidden><h2>You're almost in</h2><p>Tap to finish signing in on this device.</p><button id="finish" class="go">Finish signing in</button></div>
+
+<div id="out" hidden>
+<h2 id="outh">Join the walk</h2>
+<p id="invite" hidden></p>
+<form id="signin" class="grid">
+<label for="email">Email<input id="email" type="email" autocomplete="email" maxlength="200" required></label>
+<label for="nm">Name your team will see<input id="nm" autocomplete="given-name" maxlength="40" placeholder="First time only"></label>
+<button class="go">Email me a sign-in link</button>
+</form>
+<p class="small">No password. New and returning walkers both start here. Your email is used only to sign you in.</p>
+</div>
+
+<div id="in" hidden>
+<div class="row"><h2 id="hello"></h2><button id="signout" class="plain">Sign out</button></div>
+<div id="noteam">
+<p id="noteamp">You need a team before your steps count in the standings. Start one, or join with a code.</p>
+<div class="pair">
+<form id="create"><label for="tname">New team name<input id="tname" maxlength="40" required></label><button class="go">Start a team</button></form>
+<form id="join"><label for="code">Team code<input id="code" maxlength="200" autocapitalize="off" required></label><button>Join a team</button></form>
+</div></div>
+<form id="log" class="grid four">
+<label for="amount">How far<input id="amount" inputmode="decimal" required></label>
+<label for="unit">Measured in<select id="unit"><option value="steps">Steps</option><option value="km">Kilometres</option></select></label>
+<label for="date" class="full">Date (blank means today)<input id="date" type="date"></label>
+<button class="go" id="save">Add walk</button><button type="button" id="cancel" hidden>Cancel edit</button>
+</form>
+</div>
+</section>
+
+<section class="band paper pair" id="mine" hidden>
+<div id="teambox"><h2 id="teamh"></h2><ul id="members"></ul>
+<label for="link">Invite link<input id="link" readonly></label>
+<div class="btns"><button id="copy">Copy invite link</button><button id="leave" class="plain">Leave team</button></div></div>
+<div><h2>Your walks</h2><ul id="list"></ul><button id="more" hidden>Show more walks</button></div>
+</section>
+
+<main class="band pair">
+<section><div class="row"><h2>Team standings</h2><select id="sort" aria-label="Rank teams by"><option value="steps">By total</option><option value="avg">By average per walker</option></select></div><ol id="board"></ol></section>
+<section><h2>Stops along the lake</h2><ol id="stops"></ol></section>
+</main>
+
+<footer class="band paper">
+<h2>Give to the campaign</h2>
+<p>Carry The Fire is The Princess Margaret Cancer Foundation's campaign for Princess Margaret Cancer Centre. Donations are made on the Foundation's own site.</p>
+<a class="go" href="https://thepmcf.ca/donate/donatenow/">Donate at thepmcf.ca</a>
+<p>This is a supporter-made step challenge. It isn't run or endorsed by the Foundation.</p>
+<h3>Fair play</h3>
+<p id="rules">Each walker can log up to 100,000 steps a day. A walker's steps move with them if they change teams. Kilometres convert at 1,312 steps each.</p>
+<h3>Your privacy</h3>
+<p>Anyone can see team names, team totals and how many walkers a team has. Only your teammates see your name and your total. Your email is stored to sign you in, can be seen by the organizer, and isn't shown to other walkers. You can delete your account and walks at any time.</p>
+<button id="wipe" class="plain" hidden>Delete my account</button>
+<h3>The route</h3>
+<p>Distances to Harbourfront come from the <a href="https://waterfronttrail.org/?p=384">Great Lakes Waterfront Trail</a> kilometre marks. The last 3 km is an estimate. The map is simplified and isn't for navigation.</p>
+</footer>
+<script src="map.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
