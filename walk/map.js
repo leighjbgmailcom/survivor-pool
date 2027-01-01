@@ -76,3 +76,4 @@ svg.addEventListener('gesturestart',e=>e.preventDefault());
 svg.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();zoomAt(Math.exp(-e.deltaY*.01),...where(e))},{passive:false});
 svg.onkeydown=e=>{const d={ArrowLeft:[50,0],ArrowRight:[-50,0],ArrowUp:[0,50],ArrowDown:[0,-50]}[e.key];if(e.key==='+'||e.key==='=')aim(2);else if(e.key==='-')aim(.5);else if(d&&cam.z>1)move(cam.z,cam.x+d[0],cam.y+d[1]);else return;e.preventDefault()};
 const trail=(km,c)=>`<path d="${path(at(km).pts)}" stroke="${c}"/>`;
+paint(); // place the town labels before the teams have loaded
