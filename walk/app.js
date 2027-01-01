@@ -1,14 +1,14 @@
 const API='https://itfmjwykuvvamjiqxfgz.supabase.co',KEY='sb_publishable_SIsFzteaEe2GiINgEsRQJw_vTxT67hp';
 const HOME=location.origin+location.pathname;
 const store={get:k=>{try{return localStorage.getItem('walk.'+k)}catch{return null}},set:(k,v)=>{try{v==null?localStorage.removeItem('walk.'+k):localStorage.setItem('walk.'+k,v)}catch{}}};
-let board=null,me=null,session=store.get('session'),edit=null,shown=8,picked=null,pendingToken=null,joinCode=store.get('join');
+let gopen=false,board=null,me=null,session=store.get('session'),edit=null,shown=8,picked=null,pendingToken=null,joinCode=store.get('join');
 
 const say=(t,...btns)=>{$('msg').textContent=t;for(const[l,f]of btns){const b=document.createElement('button');b.textContent=l;b.onclick=f;$('msg').append(b)}};
 const see=()=>$('panel').scrollIntoView({block:'start',behavior:'smooth'});
 async function post(path,body){
   let r;try{r=await fetch(API+path,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body)})}catch{throw Error("You seem to be offline. Check your connection and try again.")}
   const t=await r.text();let d=null;try{d=t?JSON.parse(t):null}catch{}
-  if(!r.ok){const e=Error(d?.code==='P0001'||d?.ok===false?d.message:"Something went wrong. Please try again.");if(d?.message==='SIGNED_OUT'){e.out=true;e.message='Please sign in again.'}throw e}
+  if(!r.ok){const e=Error(d?.code==='P0001'||d?.ok===false?d.message:"Something went wrong. Please try again.");if(d?.message==='SIGNED_OUT'||d?.out){e.out=true;e.message='Please sign in again.'}throw e}
   return d}
 const rpc=(f,a={})=>post('/rest/v1/rpc/walk_'+f,a),mine=(f,a={})=>rpc(f,{p_session:session,...a});
 const gone=()=>{session=null;me=null;store.set('session',null);render()};
@@ -42,8 +42,13 @@ function render(){
   if(me.team){const ms=[...me.team.members].sort((a,b)=>b.steps-a.steps),top=Math.max(1,ms[0].steps);
     $('teamh').textContent=me.team.name;$('link').value=`${HOME}#join=${me.team.code}`;
     $('members').innerHTML=ms.map(m=>`<li><div class="row"><b>${esc(m.name)}${m.me?' (you)':''}</b><span class="r">${n(m.steps)} steps</span></div><div class="bar"><div style="width:${m.steps/top*100}%"></div></div></li>`).join('')}
-  $('list').innerHTML=me.entries.length?me.entries.slice(0,shown).map(e=>`<li><div><b>${n(e.steps)} steps</b><small>${esc(nice(e.day))}</small></div><button data-e="${esc(e.id)}">Edit</button><button data-d="${esc(e.id)}">Delete</button></li>`).join(''):'<li>Your walks will be listed here.</li>';
-  $('more').hidden=me.entries.length<=shown}
+  const walks=[...me.entries,...me.synced.map(x=>({...x,auto:true}))].sort((a,b)=>b.day.localeCompare(a.day)||!!b.auto-!!a.auto);
+  $('list').innerHTML=walks.length?walks.slice(0,shown).map(e=>e.auto?`<li><div><b>${n(e.steps)} steps</b><small>${esc(nice(e.day))}</small></div><em>Google Health</em></li>`:`<li><div><b>${n(e.steps)} steps</b><small>${esc(nice(e.day))}</small></div><button data-e="${esc(e.id)}">Edit</button><button data-d="${esc(e.id)}">Delete</button></li>`).join(''):'<li>Your walks will be listed here.</li>';
+  $('more').hidden=walks.length<=shown;drawGoogle()}
+function drawGoogle(){const g=me.google;$('gbox').hidden=!gopen&&!g;const again=g?.problem==='reconnect';
+  $('gon').hidden=!!g&&!again;$('gon').textContent=again?'Connect again':'Connect Google Health';$('gsync').hidden=!g||again;$('goff').hidden=!g;$('ghelp').hidden=!!g&&!again;
+  $('gtext').textContent=!g?'Connect the free Google Health app and your daily steps are added for you, several times a day. We read only your daily step totals, to move your team on the map. Your teammates see your total.':again?'Google needs you to connect again before more steps can be added. The steps already counted are safe.':g.synced_at?`Connected. Last updated ${new Date(g.synced_at).toLocaleString('en-CA',{weekday:'short',hour:'numeric',minute:'2-digit',hour12:true}).replace(/\.$/,'')}.${g.problem?' The latest update didn\'t go through, and we\'ll keep trying.':''}`:'Connected. Waiting for your first steps.'}
+const goog=async(action,more={})=>{const r=await post('/functions/v1/walk-google',{action,session,...more});if(!r.ok)throw Error(r.message);return r};
 function mode(id){edit=id;$('save').textContent=id?'Save change':'Add walk';$('cancel').hidden=!id;if(!id){$('amount').value='';$('date').value=''}}
 
 $('signin').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;const b=e.submitter||$('signin').querySelector('button');b.disabled=true;say('Sending your link…');
@@ -69,14 +74,22 @@ $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('link').va
 const sure=(t,l,f,d)=>{say(t,[l,()=>act(f,d)],['Cancel',()=>say('')]);see()};
 $('leave').onclick=()=>sure(`Leave ${me.team.name}? Your steps go with you, and a team with nobody left is removed.`,'Leave team',()=>mine('team_leave'),"You've left the team.");
 $('board').onclick=e=>{const id=e.target.dataset.rm,t=board.teams.find(x=>x.id===id);if(t)sure(`Remove ${t.name}? Its walkers keep their accounts and steps.`,'Remove team',()=>mine('organizer_remove_team',{p_team:id}),'Team removed.')};
+$('gon').onclick=async()=>{if(busy)return;busy=true;$('gon').disabled=true;try{location.href=(await goog('start')).url}catch(e){if(e.out)gone();say(e.message);see()}finally{busy=false;$('gon').disabled=false}};
+$('gsync').onclick=()=>{let m='';act(async()=>{m=(await goog('sync')).message}).then(()=>{if(m)say(m);see()})};
+$('goff').onclick=()=>{const go=wipe=>act(()=>goog('remove',{wipe}),wipe?'Disconnected, and the synced steps are deleted.':'Disconnected. Your counted steps stay.');say('Disconnect Google Health?',['Keep my steps',()=>go(false)],['Delete synced steps',()=>go(true)],['Cancel',()=>say('')]);see()};
 $('signout').onclick=()=>act(async()=>{await rpc('signout',{p_session:session});session=null;store.set('session',null)},"You're signed out.");
-$('wipe').onclick=()=>sure('Delete your account and every walk you logged? This can\'t be undone.','Delete everything',async()=>{await mine('account_delete');session=null;store.set('session',null)},'Your account and walks are deleted.');
+$('wipe').onclick=()=>sure('Delete your account and every walk you logged? This can\'t be undone.','Delete everything',async()=>{if(me?.google)await goog('remove',{wipe:true}).catch(()=>{});await mine('account_delete');session=null;store.set('session',null)},'Your account and walks are deleted.');
 $('who').onchange=()=>{picked=$('who').value;drawMap()};$('sort').onchange=render;
 $('unit').value=store.get('unit')||'steps';
 
 async function readHash(){const h=new URLSearchParams(location.hash.slice(1));if(!h.has('t')&&!h.has('join'))return;
   history.replaceState(null,'',HOME);if(h.get('join')){joinCode=h.get('join').toLowerCase();store.set('join',joinCode)}pendingToken=h.get('t')}
+async function backFromGoogle(){const q=new URLSearchParams(location.search);if(!q.has('state'))return;history.replaceState(null,'',HOME);
+  if(q.has('error'))return say('Google Health wasn\'t connected. You can try again any time.');if(!session)return say('Please sign in on this device, then connect Google Health again.');
+  say('Finishing the connection with Google…');let m='';await act(async()=>{m=(await goog('finish',{code:q.get('code'),state:q.get('state')})).message});if(m)say(m);see()}
 async function start(){await readHash();try{await load()}catch(e){say(e.message);render()}
+  post('/functions/v1/walk-google',{action:'check'}).then(r=>{gopen=!!r?.ok;if(me)drawGoogle()}).catch(()=>{});
+  await backFromGoogle();
   if(pendingToken)return see();
   if(joinCode&&me){if(me.team)await offer(joinCode).catch(()=>{});else{const c=joinCode;joinCode=null;store.set('join',null);act(()=>mine('team_join',{p_code:c}),"You're on the team.")}see()}
   else if(joinCode){const t=await rpc('team_info',{p_code:joinCode}).catch(()=>null);if(t){$('invite').textContent=`You've been invited to ${t.name}. Sign in and you'll be added to the team.`;$('invite').hidden=false;see()}}
