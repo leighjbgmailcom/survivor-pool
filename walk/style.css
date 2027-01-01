@@ -37,4 +37,4 @@ form input,form select{-webkit-appearance:none;appearance:none}input[readonly]{f
 footer{display:grid;gap:12px}footer h2{margin:0}footer p{max-width:68ch}footer a:not(.go){color:inherit}#wipe{justify-self:start}
 @media(max-width:760px){.top,.pair,.grid{grid-template-columns:minmax(0,1fr)}.four{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.four button,.full{grid-column:1/-1}.map{order:2}}
 .row button{white-space:nowrap}.row:has(>h2){margin-bottom:16px;align-items:center}.row h2{margin:0}
-#gbox{margin-bottom:32px}#gbox .btns{margin-bottom:12px}details summary{cursor:pointer;font-weight:600;padding:10px 0}details ol{list-style:decimal;padding-left:22px;display:grid;gap:8px}#list em{font-style:normal;font-size:14px;grid-column:2/-1}
+#gbox{grid-column:1/-1;max-width:68ch}#gbox .btns{margin-bottom:12px}details summary{cursor:pointer;font-weight:600;padding:10px 0}details ol{list-style:decimal;padding-left:22px;display:grid;gap:8px}#list em{font-style:normal;font-size:14px;grid-column:2/-1}

@@ -88,7 +88,7 @@ async function backFromGoogle(){const q=new URLSearchParams(location.search);if(
   if(q.has('error'))return say('Google Health wasn\'t connected. You can try again any time.');if(!session)return say('Please sign in on this device, then connect Google Health again.');
   say('Finishing the connection with Google…');let m='';await act(async()=>{m=(await goog('finish',{code:q.get('code'),state:q.get('state')})).message});if(m)say(m);see()}
 async function start(){await readHash();try{await load()}catch(e){say(e.message);render()}
-  post('/functions/v1/walk-google',{action:'check'}).then(r=>{gopen=!!r?.ok;if(me)drawGoogle()}).catch(()=>{});
+  post('/functions/v1/walk-google',{action:'check'}).then(r=>{gopen=!!r?.ok;$('gtease').hidden=!gopen;if(me)drawGoogle()}).catch(()=>{});
   await backFromGoogle();
   if(pendingToken)return see();
   if(joinCode&&me){if(me.team)await offer(joinCode).catch(()=>{});else{const c=joinCode;joinCode=null;store.set('join',null);act(()=>mine('team_join',{p_code:c}),"You're on the team.")}see()}
