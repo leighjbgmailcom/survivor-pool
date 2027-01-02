@@ -29,12 +29,12 @@ async function post(path,body){
   if(!r.ok){const e=Error(d?.code==='P0001'||d?.ok===false?d.message:"Something went wrong. Please try again.");if(d?.message==='SIGNED_OUT'||d?.out){e.out=true;e.message='Please sign in again.'}throw e}
   return d}
 const rpc=(f,a={})=>post('/rest/v1/rpc/walk_'+f,a),mine=(f,a={})=>rpc(f,{p_session:session,...a});
-const gone=()=>{session=null;me=null;store.set('session',null);render()};
+const gone=()=>{session=null;me=null;goals=[];store.set('session',null);render()};
 // runs one action at a time, then refreshes everything
 let busy=false;
 async function act(fn,done){if(busy)return;busy=true;document.body.setAttribute('aria-busy','true');
   try{await fn();await load();if(done)say(done)}catch(e){if(e.out)gone();say(e.message)}finally{busy=false;document.body.removeAttribute('aria-busy')}}
-async function load(){const[b,m]=await Promise.all([rpc('board'),session?mine('me').catch(e=>{if(e.out){session=null;store.set('session',null);return null}throw e}):null]);board=b;me=m;render()}
+async function load(){const[b,m,gl]=await Promise.all([rpc('board'),session?mine('me').catch(e=>{if(e.out){session=null;store.set('session',null);return null}throw e}):null,session?mine('goals').catch(()=>null):null]);board=b;me=m;goals=m?gl||goals:[];render()}
 
 const nice=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c).toLocaleDateString('en-CA',{weekday:'short',month:'short',day:'numeric'})};
 // Donation links. The server checks them too; this keeps anything but a plain https address off the page.
@@ -96,6 +96,7 @@ function render(){
   if(shownBoard()){const board=shownBoard(),me=shownMe();drawMap();
     const avg=$('sort').value==='avg',v=t=>avg?(t.walkers?t.steps/t.walkers:0):t.steps,list=[...board.teams].sort((a,b)=>v(b)-v(a)||a.name.localeCompare(b.name)),top=Math.max(1,...list.map(v));
     const cards=list.length?list.map((t,i)=>`<li><div class="row"><b>${i+1}. ${esc(t.name)}${t.id===me?.team?.id?' (your team)':''}</b><span class="r">${n(v(t))} ${avg?'each':'steps'}</span></div><div class="bar"><div style="width:${v(t)/top*100}%"></div></div><small>${t.walkers} ${t.walkers===1?'walker':'walkers'}, ${(t.steps/PER).toFixed(1)} km</small>${demo?'':`<button data-see="${esc(t.id)}">See team</button>`}${gift(t.give,t.name)}${me?.organizer?`<button data-rm="${esc(t.id)}">Remove team</button>`:''}</li>`).join(''):'<li>No teams yet. Be the first to start one.</li>';document.querySelectorAll('.board').forEach(b=>b.innerHTML=cards)}
+  drawGoals();
   if(!inn)return;
   $('whoami').textContent=`Signed in as ${me.email}`;if(document.activeElement!==$('mynew'))$('mynew').value=me.name;
   if(me.team){$('trename').hidden=!me.captain;if(document.activeElement!==$('tnew'))$('tnew').value=me.team.name;$('link').value=`${HOME}#join=${me.team.code}`}
@@ -105,7 +106,7 @@ function render(){
   $('tform').hidden=!me.captain;$('notcap').hidden=me.captain||!me.team;for(const[g,f,st,rm]of[[me.team?.give,'turl','tstate','trm']]){if(document.activeElement!==$(f)&&!$(f).dataset.typed)$(f).value=g?.url||'';$(st).textContent=!g?'':g.ok?'This link is live.':"Waiting for the organizer to check it. It isn't public yet.";$(rm).hidden=!g}
   $('check').hidden=!me.check?.length;$('pending').innerHTML=(me.check||[]).map(c=>`<li><b>${esc(c.who)}</b><br>${safe(c.url)?`<a href="${esc(safe(c.url).href)}" rel="noopener nofollow">${esc(c.url)}</a>`:esc(c.url)}<div class="btns"><button data-ok="${esc(c.id)}">Approve</button><button data-no="${esc(c.id)}" class="plain">Remove</button></div></li>`).join('')}
 const clock=t=>new Date(t).toLocaleString('en-CA',{weekday:'short',hour:'numeric',minute:'2-digit',hour12:true}).replace(/\.$/,'');
-function drawMenu(){const g=me?.google,c=me?.check?.length,L=me?[['walks','My walks',`${n(me.steps)} steps`],['sync','Automatic steps',!g?'Not connected':g.problem==='reconnect'?'Needs reconnecting':'On',g?.problem==='reconnect'],['team','Team settings',me.team?.name||''],['gives','Team donation link',c?`${c} to check`:'',c]]:[['signin','Sign in or join']];
+function drawMenu(){const g=me?.google,c=me?.check?.length,due=me?goals.filter(g=>stats(g).due).length:0,L=me?[['goals','My goals',due?`${due} to mark`:''],['walks','My walks',`${n(me.steps)} steps`],['sync','Automatic steps',!g?'Not connected':g.problem==='reconnect'?'Needs reconnecting':'On',g?.problem==='reconnect'],['team','Team settings',me.team?.name||''],['gives','Team donation link',c?`${c} to check`:'',c]]:[['signin','Sign in or join']];
   L.push(['stops','Stops along the lake'],['give','Give to the campaign'],['demo','Play a demo']);if(me)L.push(['account','My account',me.name]);L.push(['about','About and privacy']);
   $('items').innerHTML=L.filter(x=>x[0]!=='team'||me.team).map(([k,l,note='',hot])=>`<button data-go="${k}">${l}<span${hot?' class="hot"':''}>${esc(note)}</span></button>`).join('');$('dot').hidden=!L.some(x=>x[3])}
 function drawGoogle(){const g=me.google;$('gbox').hidden=!gopen&&!g;$('gwait').hidden=gopen||!!g;$('ghome').hidden=!app||!!g;
@@ -142,7 +143,7 @@ $('gon').onclick=async()=>{if(busy)return;busy=true;$('gon').disabled=true;try{l
 $('gsync').onclick=()=>{let m='';act(async()=>{m=(await goog('sync')).message}).then(()=>{if(m)say(m)})};
 $('goff').onclick=()=>{const go=wipe=>act(()=>goog('remove',{wipe}),wipe?'Disconnected, and the synced steps are deleted.':'Disconnected. Your counted steps stay.');say('Disconnect Google Health?',['Keep my steps',()=>go(false)],['Delete synced steps',()=>go(true)],['Cancel',()=>say('')])};
 $('signout').onclick=()=>act(async()=>{await rpc('signout',{p_session:session});session=null;store.set('session',null);home()},"You're signed out.");
-$('wipe').onclick=()=>sure('Delete your account and every walk you logged? This can\'t be undone.','Delete everything',async()=>{if(me?.google)await goog('remove',{wipe:true}).catch(()=>{});await mine('account_delete');session=null;store.set('session',null);home()},'Your account and walks are deleted.');
+$('wipe').onclick=()=>sure('Delete your account, walks and goals? This can\'t be undone.','Delete everything',async()=>{if(me?.google)await goog('remove',{wipe:true}).catch(()=>{});await mine('account_delete');session=null;store.set('session',null);home()},'Your account, walks and goals are deleted.');
 for(const[form,f,rm,team]of[['tform','turl','trm',true]]){
   $(f).oninput=()=>{$(f).dataset.typed=1};
   $(form).onsubmit=e=>{e.preventDefault();const url=$(f).value.trim();if(!safe(url))return say('Use the full address of the donation page, starting with https://.');let r;act(async()=>{r=await mine('give_set',{p_team:team,p_url:url});delete $(f).dataset.typed}).then(()=>{if(r)say(r.ok?'Your team\'s donation link is live.':'Saved. The organizer will check the link before it shows publicly.')})};
