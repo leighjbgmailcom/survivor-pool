@@ -27,9 +27,9 @@ Deno.serve(async (req) => {
     const join = /^[0-9a-f]{10}$/.test(body.join ?? "") ? "&join=" + body.join : "";
     const url = `${SITE}#t=${data.token}${join}`;
     await nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user, pass } }).sendMail({
-      from: `"Walk To" <${user}>`, to: data.email, subject: "Your Walk To sign-in link",
+      from: `"Making Way" <${user}>`, to: data.email, subject: "Your Making Way sign-in link",
       text: `Open this link to sign in and log your steps:\n\n${url}\n\nIt works for one hour. If you didn't ask for it, you can ignore this email.`,
-      html: `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#14242b;max-width:520px"><p>Open this link to sign in and log your steps.</p><p style="margin:24px 0"><a href="${url}" style="background:#c8201f;color:#fff;padding:13px 24px;border-radius:6px;text-decoration:none;font-weight:bold">Sign in to Walk To</a></p><p>It works for one hour. If you didn't ask for it, you can ignore this email.</p></div>`,
+      html: `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#14242b;max-width:520px"><p>Open this link to sign in and log your steps.</p><p style="margin:24px 0"><a href="${url}" style="background:#5a63a8;color:#fff;padding:13px 24px;border-radius:6px;text-decoration:none;font-weight:bold">Sign in to Making Way</a></p><p>It works for one hour. If you didn't ask for it, you can ignore this email.</p></div>`,
     });
     return json({ ok: true });
   } catch (e) {

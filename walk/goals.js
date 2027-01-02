@@ -29,7 +29,7 @@ const yes=g=>g.kind==='daily'?'Met it':'Did it',no=g=>g.kind==='daily'?'Missed i
 const bar=(g,s)=>`<div class="bar"><div style="width:${Math.min(100,s.met/g.target*100)}%"></div></div>`;
 function drawGoals(){
   const inn=!!me&&!!board,S=inn?goals.map(g=>[g,stats(g)]):[],due=S.filter(x=>x[1].due).length;
-  $('goalb').hidden=!!demo||!!current();$('goalb').textContent=!S.length?'Set a private goal':due?`My goals: ${due} to mark`:'My goals';$('quick').hidden=$('goalb').hidden&&$('mineb').hidden;
+  $('gdot').hidden=!due;
   if(!inn)return;
   const card=([g,s])=>`<li><button class="gname" data-open="${esc(g.id)}"><b>${esc(g.name)}</b><span>${s.met} of ${g.target}</span></button>${bar(g,s)}<p class="small">${esc(plan(g,s))}${s.streak>1?`. ${s.streak} days in a row`:''}.</p>${s.due?`<div class="btns two"><button class="yes" data-met="${esc(g.id)}">${yes(g)}</button><button data-miss="${esc(g.id)}">${no(g)}</button></div>`:s.now&&!s.done?`<p class="small"><b>Today: ${s.now.met?'met':'missed'}</b></p>`:''}</li>`;
   const on=S.filter(x=>!x[1].done),off=S.filter(x=>x[1].done);
@@ -57,7 +57,6 @@ function shape(){const c=$('gkind').value==='count';$('guntill').hidden=!c;$('gu
 $('gkind').onchange=$('gname').oninput=shape;
 $('gpick').onclick=e=>{const k=e.target.dataset.pick,T=gtoday();if(!k)return;fill({dry:{name:'Dry month',kind:'daily',target:30,start:T},work:{name:'Work out',kind:'count',target:12,start:T,until:plus(T,29)},read:{name:'Read every day',kind:'daily',target:21,start:T},own:{name:'',kind:'daily',target:30,start:T}}[k]);if(k==='own')$('gname').focus()};
 $('gform').onsubmit=e=>{e.preventDefault();let ok=false;const was=gedit;act(async()=>{await mine('goal_save',{p_id:was,p_name:$('gname').value,p_kind:$('gkind').value,p_target:Math.round(Number($('gtarget').value)),p_start:$('gstart').value||null,p_until:$('guntil').value||null});ok=true}).then(()=>{if(!ok)return;gmon=null;history.back();say(was?'Goal saved.':'Your goal is set. Mark each day as you go.')})};
-$('goalb').onclick=()=>{if(me)return go('goals');go('signin');say('Sign in to keep private goals.')};
 $('gnew').onclick=()=>goalForm();$('gchange').onclick=()=>goalForm(theGoal());
 $('glist').onclick=$('gdone').onclick=e=>{const d=e.target.closest('button')?.dataset;if(!d)return;if(d.open)return openGoal(d.open);const id=d.met||d.miss;mark(id,gtoday(),!!d.met).then(()=>{const g=goals.find(x=>x.id===id),s=g&&stats(g);if(s?.now)say(word(g,s))})};
 $('gcal').onclick=e=>{const d=e.target.closest('button')?.dataset.day;if(!d)return;gday=d;drawGoal();$('gcal').querySelector(`[data-day="${d}"]`)?.focus()};

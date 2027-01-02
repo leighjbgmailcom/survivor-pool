@@ -2,60 +2,62 @@
 <html lang="en-CA">
 <head>
 <meta charset="utf-8">
-<title>Walk To</title>
+<title>Making Way</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Walk To is a team step challenge. The first walk goes around Lake Ontario, from St. Catharines to Princess Margaret Cancer Centre in Toronto.">
+<meta name="description" content="Making Way is a team step challenge. The first walk goes around Lake Ontario, from St. Catharines to Princess Margaret Cancer Centre in Toronto.">
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#2a76ad"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <div id="home">
-<div class="bars">
-<header class="bar1"><p class="brand"><svg viewBox="-16 -34 32 38" width="26" height="31" aria-hidden="true"><path d="M0 1C-10-1-12-11-7-18C-6-14-4-13-3-13C-5-21 0-27 4-31C3-24 11-20 11-10C11-3 6 1 0 1Z" fill="var(--fire)" stroke="#fff" stroke-width="2"/><path d="M1-2C-4-3-4-9 1-14C1-10 6-9 5-5C5-3 3-2 1-2Z" fill="#ffd95e"/></svg> Walk To</p><button id="menu" aria-haspopup="dialog">Menu<i id="dot" hidden></i></button></header>
-<div id="demo" hidden><p id="feed" role="status"></p><button id="pause">Pause</button><button id="end">End demo</button></div>
-</div>
+<header class="top"><p class="brand"><svg viewBox="-16 -34 32 38" width="24" height="29" aria-hidden="true"><path d="M0 1C-10-1-12-11-7-18C-6-14-4-13-3-13C-5-21 0-27 4-31C3-24 11-20 11-10C11-3 6 1 0 1Z" fill="var(--fire)" stroke="#fff" stroke-width="2"/><path d="M1-2C-4-3-4-9 1-14C1-10 6-9 5-5C5-3 3-2 1-2Z" fill="#ffd95e"/></svg>Making Way</p><button id="how">How it works</button></header>
 <main class="home">
-<section class="mapside">
-<button id="allb" class="link" hidden>Back to all teams</button>
-<h1 id="h1" tabindex="-1">Walk to Princess Margaret</h1>
-<p class="stat"><b class="big" id="steps">0</b> <span id="of">of about 165,000 steps (126 km)</span></p>
-<div id="quick"><button id="mineb">See my team</button><button id="goalb">Set a private goal</button></div>
-<div id="views" class="two" role="group" aria-label="Show the team" hidden><button id="v-together">Together</button><button id="v-apart">Apart</button></div>
-<div class="mapbox"><svg class="map" id="map" tabindex="0" viewBox="0 0 374 338" role="img" aria-label="Map of the route around the west end of Lake Ontario, from Port Dalhousie to Princess Margaret Cancer Centre. Use plus, minus and the arrow keys to move around."></svg>
-<div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">&minus;</button><button id="zall" hidden>Whole map</button></div></div>
-<p id="next"></p>
-<p id="made">A supporter-made challenge, not an official Foundation page.</p>
-</section>
-<section class="teamside">
-<div id="teambox" hidden><div class="row"><h2 id="teamh">Walkers</h2><span id="teamsum"></span></div><ul id="members"></ul><p id="unseen" class="small" hidden></p>
-<button id="syncline" class="link" hidden></button></div>
-<a class="go" id="support" hidden></a>
-<div id="sharebox" hidden><h2 id="shareh"></h2><p id="sharep"></p>
-<label id="okl" class="tick" hidden><input type="checkbox" id="okme"><span>Let anyone see my name and steps in the apart view</span></label>
-<div class="btns"><a class="btn" id="mailv">Email this view</a><button id="sendv">Share link</button></div></div>
-<div id="invitebox" hidden><h2>Invite people</h2><p id="invitep"></p>
-<div class="btns"><a class="btn" id="maili">Email invitation</a><button id="sendi">Share invitation</button></div></div>
-<div id="ownbox" hidden><h2>Want to walk too?</h2><p id="ownp"></p><div class="btns"><button id="ownb">Start your own team</button></div></div>
-<div id="noteam" hidden><h2>Find your team</h2>
-<p id="noteamp">You need a team before your steps count in the standings. Start one, or join with a code.</p>
-<div class="stack">
-<form id="create"><label for="tname">New team name<input id="tname" maxlength="40" required></label><button class="go">Start a team</button></form>
+<section class="mapside"><div class="mapbox"><svg class="map" id="map" tabindex="0" viewBox="0 0 374 322" role="img" aria-label="Map of the route around the west end of Lake Ontario, from Port Dalhousie to Princess Margaret Cancer Centre. Use plus, minus and the arrow keys to move around."></svg>
+<div id="views" role="group" aria-label="Show the team" hidden><button id="v-together">Together</button><button id="v-apart">Apart</button></div>
+<div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">&minus;</button><button id="zall" aria-label="Whole map" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div></div></section>
+<section class="info">
+<div class="card"><div class="row"><h1 id="h1" tabindex="-1">Walk to Princess Margaret</h1><button id="allb" class="link" hidden>All teams</button></div>
+<div class="stat"><p><b id="dist">0</b> <span id="of">km of 126</span></p><p id="steps"></p></div>
+<div class="track" id="track" aria-hidden="true"><div id="fill"></div></div>
+<p id="next"></p></div>
+<div class="card" id="welcome" hidden><h2>Walk together, get somewhere</h2><p>Your everyday steps move your team along a real map. You can keep private goals here too.</p><div class="btns two"><button id="how2" class="go">See how it works</button><button id="joinb">Join in</button></div></div>
+<div class="card" id="noteam" hidden><h2>Find your team</h2><p id="noteamp">You need a team before your steps count in the standings. Start one, or join with a code.</p><div class="stack"><form id="create"><label for="tname">New team name<input id="tname" maxlength="40" required></label><button class="go">Start a team</button></form>
 <form id="join"><label for="code">Team code<input id="code" maxlength="200" autocapitalize="off" required></label><button>Join a team</button></form>
 </div></div>
-<div id="visitor"><div class="row"><h2>Teams</h2><label id="sortl"><select id="sort" aria-label="Rank teams by"><option value="steps">By total steps</option><option value="avg">By walker average</option></select></label></div><ol class="board"></ol></div>
+<div class="btns two" id="acts" hidden><button id="shareb">Share</button><button id="inviteb">Invite people</button></div>
+<a class="go" id="support" hidden></a>
+<div class="card" id="teambox" hidden><div class="row"><h2>Walkers</h2><span id="teamsum"></span></div><ul id="members"></ul><p id="unseen" class="small" hidden></p><button id="syncline" class="link" hidden></button></div>
+<div class="card" id="ownbox" hidden><h2>Want to walk too?</h2><p id="ownp"></p><div class="btns"><button id="ownb">Start your own team</button></div></div>
+<div class="card" id="visitor"><div class="row"><h2>Teams</h2><label id="sortl"><select id="sort" aria-label="Rank teams by"><option value="steps">By total steps</option><option value="avg">By walker average</option></select></label></div><ol class="board"></ol></div>
+<p id="made">A supporter-made challenge, not an official Foundation page.</p>
 </section>
 </main>
-<div class="dock"><button id="main" class="go"></button></div>
 </div>
+<nav id="tabs" aria-label="Main">
+<button data-tab="map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5V4l-6 2.5L9 4Zm0 0v13m6-10.5v13"/></svg><span>Map</span></button>
+<button data-tab="team"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm-6.5 9c0-3.5 2.9-6 6.5-6s6.5 2.5 6.5 6M16 4.5a3.3 3.3 0 0 1 0 6.2m2 3.8c2.2.8 3.5 2.8 3.5 5.5"/></svg><span>Team</span></button>
+<button id="main" class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span id="mainl">Join</span></button>
+<button data-tab="goals"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v12A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5v-12A1.5 1.5 0 0 1 5 5Zm3-2v4m8-4v4m-7.5 6 2.5 2.5 4.5-4.5"/></svg><span>Goals</span><i id="gdot" hidden></i></button>
+<button data-tab="menu" id="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>More</span><i id="dot" hidden></i></button>
+</nav>
+<div id="tour" role="dialog" aria-labelledby="tt" hidden><div id="tv"></div><h2 id="tt" tabindex="-1"></h2><p id="tp"></p><div id="tdots" aria-hidden="true"></div><div class="btns"><button id="tx" class="plain">Skip</button><button id="tb" class="plain">Back</button><button id="tn" class="go">Next</button></div></div>
 
-<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheett" hidden>
+<div id="sheet" role="dialog" aria-labelledby="sheett" hidden>
 <div class="shade" id="shade"></div>
 <div class="panel"><header class="bar1"><button id="back" class="plain">Back</button><h2 id="sheett" tabindex="-1"></h2><button id="shut" class="plain">Close</button></header>
 <div class="body" id="sheetb">
-<section class="page" data-p="menu" data-t="Menu" hidden>
+<section class="page" data-p="menu" data-t="More" hidden>
 <nav id="items"></nav>
+</section>
+<section class="page" data-p="share" data-t="Share this team" hidden>
+<h3>The team together</h3><p>The link shows one flame, with the team's total.</p><div class="btns two"><a class="btn" id="mailv">Email</a><button id="sendv">Share link</button></div>
+<div id="apartbox"><h3>Each walker apart</h3><p id="sharep"></p><div class="btns two"><a class="btn" id="maila">Email</a><button id="senda">Share link</button></div>
+<label id="okl" class="tick" hidden><input type="checkbox" id="okme"><span>Let anyone see my name and steps in the apart view</span></label></div>
+</section>
+<section class="page" data-p="invite" data-t="Invite people" hidden>
+<p id="invitep"></p><div class="btns two"><a class="btn" id="maili">Email invitation</a><button id="sendi">Share invitation</button></div>
 </section>
 <section class="page" data-p="goals" data-t="My goals" hidden>
 <p class="note">Private to you. No teammate or visitor can see these.</p>
@@ -100,7 +102,7 @@
 </form>
 <p class="small">No password. New and returning walkers both start here. Your email is used only to sign you in.</p>
 <p class="small" id="gtease" hidden><b>Want your steps added automatically?</b> Sign in first, then tap Connect Google Health. Open the link from your email in Safari or Chrome, because Google won't connect inside an email app.</p>
-<details><summary>Link opened in the wrong place?</summary><p>In your email, press and hold the sign-in button, copy the link, and paste it here. This also signs you in to the Walk To icon on your home screen.</p><form id="pasted"><label for="paste">Sign-in link<input id="paste" maxlength="400" autocomplete="off" required></label><button>Use this link</button></form></details>
+<details><summary>Link opened in the wrong place?</summary><p>In your email, press and hold the sign-in button, copy the link, and paste it here. This also signs you in to the Making Way icon on your home screen.</p><form id="pasted"><label for="paste">Sign-in link<input id="paste" maxlength="400" autocomplete="off" required></label><button>Use this link</button></form></details>
 </div>
 </section>
 <section class="page" data-p="add" data-t="Add a walk" hidden>
@@ -152,14 +154,15 @@
 <h3>Fair play</h3>
 <p id="rules">Each walker can log up to 100,000 steps a day. If you connect Google Health and also type in walks, the higher number counts for each day, so nothing is counted twice. A walker's steps move with them if they change teams. Kilometres convert at 1,312 steps each.</p>
 <h3>Your privacy</h3>
-<p>Anyone can see team names, team totals and how many walkers a team has. Only your teammates see your name and your total, unless you choose to show them to everyone in your team's apart view. Your goals, their calendars and your notes are never shown to teammates or visitors. Your email is stored to sign you in, can be seen by the organizer, and isn't shown to other walkers. You can delete your account, walks and goals at any time. Connecting Google Health is optional. If you do, Walk To reads your daily step totals so your walking moves your team along the map without typing it in, and nothing else is read. <a href="privacy.html">Read the Walk To privacy policy</a>.</p>
+<p>Anyone can see team names, team totals and how many walkers a team has. Only your teammates see your name and your total, unless you choose to show them to everyone in your team's apart view. Your goals, their calendars and your notes are never shown to teammates or visitors. Your email is stored to sign you in, can be seen by the organizer, and isn't shown to other walkers. You can delete your account, walks and goals at any time. Connecting Google Health is optional. If you do, Making Way reads your daily step totals so your walking moves your team along the map without typing it in, and nothing else is read. <a href="privacy.html">Read the Making Way privacy policy</a>.</p>
 <h3>The route</h3>
 <p>Distances to Harbourfront come from the <a href="https://waterfronttrail.org/?p=384">Great Lakes Waterfront Trail</a> kilometre marks. The last 3 km is an estimate. The map is simplified and isn't for navigation.</p>
 </section>
 </div></div></div>
 <div id="toast" hidden><p id="msg" role="status"></p><button id="hush" aria-label="Dismiss">&times;</button></div>
-<script src="map.js?v=13"></script>
-<script src="goals.js?v=13"></script>
-<script src="app.js?v=13"></script>
+<script src="map.js?v=14"></script>
+<script src="goals.js?v=14"></script>
+<script src="tour.js?v=14"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>
